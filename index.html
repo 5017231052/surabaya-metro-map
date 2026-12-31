@@ -33,6 +33,7 @@ h1{font-size:22px;line-height:1.1;font-weight:800;margin:0}
 <header>
   <h1>Surabaya metro map</h1>
   <div id="tools" role="toolbar" aria-label="Map tools">
+    <button id="metro" aria-pressed="false">Metro view</button>
     <select id="layer" aria-label="Map layer">
       <option value="">No layer</option><option value="people">People per km²</option><option value="walk">Hard to walk</option><option value="bus">Far from a bus stop</option><option value="build">Elevated or underground</option>
     </select>
@@ -58,15 +59,23 @@ main{position:relative}
 .stop{display:grid;place-items:center}
 .stop i{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--c)}
 .stop.fixed i{border-radius:3px;width:16px;height:16px;border-width:4px}
+.stop.change i{width:26px;height:26px;border:4px solid var(--ink);box-shadow:0 0 0 2px #fff}
+#plan{position:absolute;inset:0;z-index:950;background:#fbfaf6;font:inherit}
+main #lineKey{z-index:960;font-size:16px;font-weight:700}
+.showing-plan #tools>:not(#metro,#info),.showing-plan #panel,.showing-plan #key,body:not(.showing-plan) #lineKey{display:none}
+.sign{position:relative;white-space:nowrap;font:700 15px/1 Overpass,sans-serif;color:var(--ink)}
+.sign span{position:absolute;left:0;top:0;transform-origin:0 50%;margin-top:-8px;padding-top:2px}
+.sign .big{font-size:18px}
 .leaflet-tooltip.nm{background:none;border:0;box-shadow:none;padding:0;font:700 14px/1.1 Overpass,sans-serif;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
 .leaflet-tooltip.nm::before{display:none}
 .zoomed-out .nm{display:none}
-#key{position:absolute;z-index:900;left:10px;bottom:10px;background:#fff;border-radius:6px;padding:8px 10px 6px;font-size:14px;line-height:1.3;max-width:min(300px,70%);box-shadow:0 1px 4px #0005}
+.zoomed-out .stop.change i{width:20px;height:20px}
+#key,#lineKey{position:absolute;z-index:900;left:10px;bottom:10px;background:#fff;border-radius:6px;padding:8px 10px 6px;font-size:14px;line-height:1.3;max-width:min(300px,70%);box-shadow:0 1px 4px #0005}
 #key:empty{display:none}
 #key b{display:block;margin-bottom:2px}
-#key span{display:flex;align-items:center;gap:8px}
-#key i{flex:none;width:22px;height:12px;border-radius:2px}
-#key i.l{height:0;border-top:4px solid}
+#key span,#lineKey span{display:flex;align-items:center;gap:8px}
+#key i,#lineKey i{flex:none;width:22px;height:12px;border-radius:2px}
+#key i.l,#lineKey i.l{height:0;border-top:4px solid}
 @media(max-width:600px){
   #map:has(.leaflet-popup)+#key{display:none}
   #key{right:10px;max-width:none;bottom:26px;padding:6px 8px 4px;font-size:13px;line-height:1.2}
@@ -85,6 +94,8 @@ main{position:relative}
 </style>
 <main>
   <div id="map"></div>
+  <div id="plan" hidden></div>
+  <div id="lineKey"></div>
   <div id="key"></div>
   <p id="say" role="status">Loading the network</p>
 </main>
@@ -174,7 +185,7 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
 <script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id), KEY='surabaya-metro-v1', WALK=800, TRANSFER=500
+const $=id=>document.getElementById(id), KEY='surabaya-metro-v1', WALK=800, TRANSFER=500, SHARE=20, SNAP=150
 // Google Maps links need no key and copy no Google data into this map
 const GMAP='https://www.google.com/maps/', enc=encodeURIComponent
 const gPlace=([x,y])=>GMAP+'@?api=1&map_action=map&zoom=17&layer=transit&center='+enc(y+','+x)
@@ -344,6 +355,8 @@ function digging(part){
   return q.length?{room:Math.round(q.reduce((a,b)=>a+b[2],0)/q.length),chance:Math.round(q.reduce((a,b)=>a+b[3],0)/q.length)}:null
 }
 function toSeg(p,a,b){ const ax=(a[0]-p[0])*KX,ay=(a[1]-p[1])*KY,bx=(b[0]-p[0])*KX,by=(b[1]-p[1])*KY,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))); return Math.hypot(ax+t*dx,ay+t*dy) }
+/** A stop of another line at the same point: together they are one interchange. */
+const twins=s=>net.features.filter(o=>o.geometry.type==='Point'&&o.properties.line!==s.properties.line&&metres(o.geometry.coordinates,s.geometry.coordinates)<SHARE)
 /** The stretches of a line after each stop, with how each is built. */
 function stretches(l){
   const c=l.geometry.coordinates, st=stopsOf(l)
@@ -384,9 +397,9 @@ function render(){
   if(!official(l)) $('sum').append(el('button','Rename',{onclick:()=>renameLine(l)}))
   if(!official(l)&&lines().length>1) $('sum').append(el('button','Delete line',{onclick(){stopMode();change(()=>net.features=net.features.filter(f=>f!==l&&f.properties.line!==p.id))}}))
   $('strip').replaceChildren(...st.map((s,i)=>{
-    const li=el('li',''), q=s.geometry.coordinates, b=el('button',s.properties.name,{onclick(){map.setView(ll(q),Math.max(map.getZoom(),14),{animate:false});s.open?.()}})
+    const li=el('li',''), q=s.geometry.coordinates, b=el('button',s.properties.name,{onclick(){ map.setView(ll(q),Math.max(map.getZoom(),14),{animate:false});s.open?.()}})
     for(const o of net.features) if(o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,q)<=TRANSFER)
-      b.append(el('small',`${lineOf(o.properties.line).properties.name.split(' ')[0]} at ${o.properties.name}, ${Math.round(metres(o.geometry.coordinates,q)/10)*10} m`))
+      b.append(el('small',metres(o.geometry.coordinates,q)<SHARE?'Change here for '+lineOf(o.properties.line).properties.name.split(' ')[0]:`${lineOf(o.properties.line).properties.name.split(' ')[0]} at ${o.properties.name}, ${Math.round(metres(o.geometry.coordinates,q)/10)*10} m`))
     if(cells.length&&!official(l)) b.append(el('small','about '+(Math.round(around(q).walk/100)*100).toLocaleString('en-US')+' residents'))
     if(st[i+1]){
       const part=c.slice(at(c,q),at(c,st[i+1].geometry.coordinates)+1), gap=len(part), e=el('em',kmText(gap)+(s.properties.next==='under'?', under':''))
@@ -399,7 +412,7 @@ function render(){
     li.append(b); return li }))
   $('undo').disabled=!past.length; map.invalidateSize({pan:false})
   $('bend').disabled=official(l)
-  nameStreets()
+  nameStreets(); if(planOn) drawPlan()
 }
 function drawLine(l){
   const p=l.properties, on=p.id===sel, c=l.geometry.coordinates, st=stopsOf(l)
@@ -411,7 +424,9 @@ function drawLine(l){
   for(const s of st){
     const q=s.geometry.coordinates, fixed=s.properties.fixed===true
     const ring=walk&&L.circle(ll(q),{radius:WALK,pane:'circles',color:p.color,weight:1,fillOpacity:on?.16:.07,interactive:false,pmIgnore:true}).addTo(drawn)
-    const icon=L.divIcon({className:'stop'+(fixed?' fixed':''),iconSize:[36,36],html:'<i></i>'})
+    const same=twins(s), lead=same.find(o=>fixed&&!o.properties.fixed||o.properties.fixed===s.properties.fixed&&o.properties.line<p.id)
+    if(lead){ Object.defineProperty(s,'open',{value:()=>lead.open?.(),configurable:true}); continue }   // the other line draws the shared point
+    const icon=L.divIcon({className:'stop'+(same.length?' change':fixed?' fixed':''),iconSize:[36,36],html:'<i></i>'})
     const m=L.marker(ll(q),{icon,draggable:!fixed,title:s.properties.name,alt:s.properties.name,zIndexOffset:on?500:0}).addTo(drawn)
     m.getElement().style.setProperty('--c',p.color)
     m.bindTooltip(el('span',s.properties.name),{permanent:true,direction:'right',offset:[12,0],className:'nm'})
@@ -424,7 +439,12 @@ function drawLine(l){
       else next={c:pull(c,i,to,stopsAt),v:to}
       path.setLatLngs(next.c.map(ll)); casing.setLatLngs(next.c.map(ll)); if(ring) ring.setLatLng(ll(next.v))
     })
-    m.on('dragend',()=>next&&change(()=>{ l.geometry.coordinates=next.c; s.geometry.coordinates=next.v; sel=p.id }))
+    m.on('dragend',()=>{
+      if(!next) return
+      const meet=!official(l)&&net.features.find(o=>o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,next.v)<SNAP)   // dropped on another line's stop: share it
+      if(meet){ const to=[...meet.geometry.coordinates]; next={c:pull(c,i,to,stopsAt),v:to} }
+      change(()=>{ l.geometry.coordinates=next.c; s.geometry.coordinates=next.v; sel=p.id })
+    })
     m.on('click',()=>{ if(!mode) openStop() })
     const openStop=()=>{
       const box=el('div','',{className:'pop'})
@@ -432,7 +452,7 @@ function drawLine(l){
       else{
         const name=el('input','',{value:s.properties.name,maxLength:40}); name.setAttribute('aria-label','Stop name')
         name.onchange=()=>name.value.trim()&&change(()=>s.properties.name=name.value.trim())
-        box.append(name,el('span','Drag the stop to move it.'))
+        box.append(name,el('span',same.length?'Interchange with '+same.map(o=>lineOf(o.properties.line).properties.name).join(' and ')+'. Drag it away to split it.':'Drag the stop to move it. Drop it on another line\'s stop to share one station.'))
         const sec=stretches(l).find(x=>x.stop===s)
         if(sec){
           const w=el('label','To '+sec.to.properties.name+', '+kmText(len(sec.part))), pick=el('select',''), d=digging(sec.part)
@@ -455,6 +475,85 @@ function renameLine(l){
   i.style.cssText='min-height:44px;font-size:16px;padding:4px 10px;border:0;border-radius:6px;color:#14181d;background:#fff'
   const done=()=>i.value.trim()&&i.value.trim()!==l.properties.name?change(()=>l.properties.name=i.value.trim()):render()
   i.onblur=done; i.onkeydown=e=>e.key==='Enter'&&i.blur(); $('sum').replaceChildren(i); i.focus()
+}
+
+/* ---- metro view: a diagram drawn from the same network, with every section at 0, 45 or 90 degrees ---- */
+let planOn=false, plan2, signs
+const UNIT=110, TURN=Math.PI/4, unit=k=>[Math.sin(k*TURN),Math.cos(k*TURN)]          // k counts clockwise from north
+/** Places every station: a direction for each section first, then lengths that make the sections meet. */
+function layout(){
+  const nodes=[], node=s=>nodes.find(n=>n.stops.includes(s)), edges=[]
+  for(const s of net.features) if(s.geometry.type==='Point'){
+    const n=nodes.find(n=>twins(s).some(o=>n.stops.includes(o))); n?n.stops.push(s):nodes.push({stops:[s],at:[s.geometry.coordinates[0]*KX/1000,s.geometry.coordinates[1]*KY/1000]}) }
+  const join=(a,b,o)=>{ const dx=b.at[0]-a.at[0], dy=b.at[1]-a.at[1], km=Math.hypot(dx,dy); if(a!==b) edges.push({a,b,km,turn:Math.atan2(dx,dy)/TURN,...o}) }
+  for(const l of lines()){ const st=stopsOf(l); st.slice(1).forEach((s,i)=>join(node(st[i]),node(s),{l,under:st[i].properties.next==='under'})) }
+  nodes.forEach((a,i)=>nodes.slice(i+1).forEach(b=>{ const m=Math.min(...a.stops.flatMap(s=>b.stops.map(o=>s.properties.line===o.properties.line?1e9:metres(s.geometry.coordinates,o.geometry.coordinates)))); if(m<=TRANSFER) join(a,b,{walk:Math.round(m/10)*10}) }))
+  // directions: keep the real order of the sections around a station and give each its own; long sections matter more
+  const mod=x=>((x%8)+8)%8, off=(a,b)=>{const d=mod(a-b);return Math.min(d,8-d)}
+  const around=n=>edges.filter(e=>e.a===n||e.b===n)
+  for(const n of [...nodes].sort((a,b)=>around(b).length-around(a).length)){
+    const es=around(n).map(e=>({e,out:mod(e.turn+(e.a===n?0:4)),done:e.dir===undefined?undefined:mod(e.dir+(e.a===n?0:4))})).sort((x,y)=>x.out-y.out)
+    let best=[1e9]
+    const pick=(i,got,cost)=>{
+      if(cost>=best[0]) return
+      if(i===es.length){ let turns=0; got.forEach((g,j)=>turns+=mod(got[(j+1)%got.length]-g)||(got.length>1?99:0)); best=[cost+(got.length>2&&turns!==8?50:0),got]; return }
+      const x=es[i], near=Math.round(x.out)
+      for(const k of x.done!==undefined?[x.done]:[near,near-1,near+1].map(mod)) pick(i+1,[...got,k],cost+off(k,x.out)**2*Math.min(5,x.e.km)+(got.includes(k)?40:0))
+    }
+    pick(0,[],0); es.forEach((x,i)=>x.e.dir=mod((best[1]?.[i]??Math.round(x.out))+(x.e.a===n?0:4)))
+  }
+  for(const n of nodes) n.p=[n.at[0]-nodes[0].at[0],n.at[1]-nodes[0].at[1]]
+  for(let t=0;t<3000;t++) for(const e of edges){
+    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, long=e.walk?Math.max(.6,along):Math.max(.85,along+(t<800?(1-along)*.1:0))
+    const mx=(ux*long-vx)/2, my=(uy*long-vy)/2; e.a.p[0]-=mx; e.a.p[1]-=my; e.b.p[0]+=mx; e.b.p[1]+=my }
+  for(const n of nodes) n.xy=[n.p[0]*UNIT,n.p[1]*UNIT]
+  return {nodes,edges}
+}
+function drawPlan(){
+  if(!plan2){ plan2=L.map('plan',{crs:L.CRS.Simple,zoomSnap:.25,minZoom:-2,maxZoom:1.5,attributionControl:false}).setView([0,0],0); signs=L.featureGroup().addTo(plan2); plan2.on('zoomend',()=>planOn&&drawPlan()) }
+  signs.clearLayers(); const k=2**plan2.getZoom()
+  const {nodes,edges}=layout(), at=p=>[p[1],p[0]], line=(e,o)=>L.polyline([at(e.a.xy),at(e.b.xy)],{interactive:false,...o}).addTo(signs)
+  const order=[...edges].sort((a,b)=>!!b.walk-!!a.walk)
+  for(const e of order) if(e.walk) line(e,{color:'#14181d',weight:5,dashArray:'1 9'})
+  for(const e of order) if(!e.walk) line(e,{color:'#fff',weight:17})
+  for(const e of order) if(!e.walk){ line(e,{color:e.l.properties.color,weight:11}); if(e.under) line(e,{color:'#fff',weight:4,dashArray:'7 9',lineCap:'butt'}) }
+  const sign=(xy,html)=>L.marker(at(xy),{interactive:false,keyboard:false,icon:L.divIcon({className:'sign',iconSize:[0,0],html})}).addTo(signs)
+  // names: try each side and keep the one that crosses the fewest lines, stations and names, a few rounds over
+  const px=p=>[p[0]*k,p[1]*k], seg=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))); return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1]) }
+  const ends=edges.map(e=>[px(e.a.xy),px(e.b.xy)])
+  for(const n of nodes){ n.change=new Set(n.stops.map(s=>s.properties.line)).size>1; n.name=[...new Set(n.stops.map(s=>s.properties.name))].join(' / '); n.gap=n.change?22:15; n.label=null }
+  for(let t=0;t<4;t++) for(const n of nodes){
+    const o0=px(n.xy), wide=n.name.length*(n.change?9.4:7.9)
+    n.label=[[0,1],[0,-1],[-45,1],[-45,-1],[45,1],[45,-1]].map(([deg,way],i)=>{
+      const a=-deg*Math.PI/180, ux=Math.cos(a)*way, uy=Math.sin(a)*way, dots=[]; for(let d=n.gap;d<=n.gap+wide;d+=8) dots.push([o0[0]+ux*d,o0[1]+uy*d])
+      let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=3; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<14)) bad+=2 } }
+      return {bad,deg,way,dots} }).reduce((a,b)=>b.bad<a.bad?b:a)
+  }
+  for(const n of nodes){
+    const {change,name:names,gap,label:best}=n
+    const t=el('span',names,{className:change?'big':''}); t.style.transform=`rotate(${best.deg}deg) translateX(${best.way>0?gap+'px':`calc(-100% - ${gap}px)`})`
+    sign(n.xy,t)
+    const m=L.marker(at(n.xy),{title:names,alt:names,icon:L.divIcon({className:'stop'+(change?' change':''),iconSize:[36,36],html:'<i></i>'})}).addTo(signs)
+    m.getElement().style.setProperty('--c',lineOf(n.stops[0].properties.line).properties.color)
+    const open=()=>{
+      const box=el('div','',{className:'pop'}), q=n.stops[0].geometry.coordinates, codes=busesNear(q)
+      box.append(el('b',names),el('span',[...new Set(n.stops.map(s=>lineOf(s.properties.line).properties.name))].join(' and ')))
+      for(const e of edges) if(e.walk&&(e.a===n||e.b===n)){ const o=(e.a===n?e.b:e.a).stops[0]; box.append(el('span',`Walk ${e.walk} m to ${o.properties.name} for ${lineOf(o.properties.line).properties.name}`)) }
+      if(codes.length) box.append(...busList(codes)); box.append(go('Transport here in Google Maps',gPlace(q)))
+      L.popup({offset:[0,-8]}).setLatLng(at(n.xy)).setContent(box).openOn(plan2)
+    }
+    m.on('click',open)
+  }
+  const row=(css,t)=>{ const a=el('span',''), i=el('i',''); i.className='l'; i.style.cssText=css; a.append(i,t); return a }
+  $('lineKey').replaceChildren(...lines().map(l=>row('border-color:'+l.properties.color,l.properties.name)),...edges.some(e=>e.walk)?[row('border-top-style:dotted;border-color:#14181d','Short walk between stations')]:[],...edges.some(e=>e.under)?[row('border-top-style:dashed;border-color:'+edges.find(e=>e.under).l.properties.color,'Underground')]:[])
+  return nodes
+}
+$('metro').onclick=()=>{
+  stopMode(); planOn=!planOn; $('metro').setAttribute('aria-pressed',planOn); $('plan').hidden=!planOn; document.body.classList.toggle('showing-plan',planOn)
+  if(planOn){
+    const box=L.latLngBounds(drawPlan().map(n=>[n.xy[1],n.xy[0]])); plan2.invalidateSize()
+    plan2.setView(box.getCenter(),Math.max(-1.75,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(110,120)))),{animate:false}); drawPlan()
+  } else map.invalidateSize()
 }
 
 /* ---- modes ---- */

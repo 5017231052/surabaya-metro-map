@@ -11,6 +11,8 @@ To run it on a computer: `python3 -m http.server`, then open http://localhost:80
 ## Edit the network
 Tap a stop to rename it, or to make the next section elevated or underground. Edits are saved in your own browser. To make them the public version, press **Export** and replace `network.geojson` in the repository.
 
+**Metro view** draws the same network as a clean diagram, with every section at 0, 45 or 90 degrees. It redraws itself from your edits. Drop a stop on another line's stop to make one shared interchange, like Gubeng.
+
 | File | Content |
 |---|---|
 | `index.html` | The whole app |
@@ -22,7 +24,7 @@ Tap a stop to rename it, or to make the next section elevated or underground. Ed
 
 ## What is real and what is assumed
 - **SRRL phase 1:** real track and stations from OpenStreetMap. Pasar Turi to Sidoarjo measures 27.2 km. Phase 1A is Gubeng to Sidoarjo, about 22 km of that.
-- **URTS Unesa-ITS:** a suggestion. The line follows existing roads. The 15 stops were placed by residents within a real 800 m walk, places people visit, and spacing by density. The published option is 18.8 km, elevated, with 14 stations. This one is about 20 km.
+- **URTS Unesa-ITS:** a suggestion. The line follows existing roads. The 15 stops were placed by residents within a real 800 m walk, places people visit, and spacing by density. The published option is 18.8 km, elevated, with 14 stations. This one is about 20 km. Its Gubeng stop shares the SRRL station point.
 - **Residents near a stop:** an estimate that updates as you drag. It was within about 13% (median) of a full street-network count.
 - **Bus routes and stops:** the 18 city routes, their hours and which stops they serve follow Klacak (klacak.id) as of December 2026. The lines are traced again on OSM streets, so they can differ slightly from the real route. Most stop positions are from OSM. About 125 stops missing there are placed on the nearest street of their route. The two Trans Jatim routes are from OSM.
 - **Far from a bus stop:** walking distance along streets to a stop on a current route. It is an estimate.
