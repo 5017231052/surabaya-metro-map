@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Surabaya metro map</title>
+<meta name="description" content="An editable street map of Surabaya, Indonesia, with a commuter line (SRRL) and an assumed west-east metro (URTS). Drag stops, draw lines, see residents nearby and spacing, then export GeoJSON. The base map draws every mapped street, existing railway tracks and rivers. Sections can be elevated or underground, with a rough cost. Layers show population, walkability, bus gaps, bus routes and planned BRT. Also called a fantasy metro planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
+<style>
+:root{--ink:#14181d;--line:#0057b8;--on:#fff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:#fff;color:var(--ink);color-scheme:light;font:16px/1.4 Overpass,"Trebuchet MS",sans-serif;overflow:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;cursor:pointer;border-radius:6px}
+:focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;align-items:center;gap:4px 20px;padding:8px 16px;flex-wrap:wrap}
+h1{font-size:22px;line-height:1.1;font-weight:800;margin:0}
+#tools{display:flex;gap:6px;overflow-x:auto;padding:3px}
+#tools button{flex:none;border:0;background:#e9ecef;padding:4px 14px 2px;font-weight:700}
+#tools button:hover{background:#d9dee3}
+#tools button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tools select{flex:none;min-height:44px;font:700 16px Overpass,sans-serif;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);padding:2px 8px 0}
+#tools button:disabled{opacity:.4;cursor:default}
+</style>
+<header>
+  <h1>Surabaya metro map</h1>
+  <div id="tools" role="toolbar" aria-label="Map tools">
+    <select id="layer" aria-label="Map layer">
+      <option value="">No layer</option><option value="people">People per km²</option><option value="walk">Hard to walk</option><option value="bus">Far from a bus stop</option><option value="build">Elevated or underground</option>
+    </select>
+    <button id="lines" aria-pressed="false">Buses, BRT, ideas</button>
+    <button id="info">Bus and BRT guide</button>
+    <button id="add" aria-pressed="false">Add stop</button>
+    <button id="draw" aria-pressed="false">New line</button>
+    <button id="bend" aria-pressed="false">Bend line</button>
+    <button id="walk" aria-pressed="true">800 m circles</button>
+    <button id="undo">Undo</button>
+    <button id="export">Export</button>
+    <button id="import">Import</button>
+    <button id="reset">Reset</button>
+  </div>
+</header>
+
+<style>
+main{position:relative}
+#map{position:absolute;inset:0;background:#c3dbe6;font:inherit}
+.leaflet-names-pane canvas{position:absolute;transition:opacity .15s}.leaflet-zoom-anim .leaflet-names-pane canvas{opacity:0}
+#say{position:absolute;z-index:900;top:10px;left:54px;right:12px;margin:0 auto;width:fit-content;max-width:520px;background:var(--ink);color:#fff;padding:8px 14px 6px;border-radius:6px;font-size:15px}
+#say:empty{display:none}
+.stop{display:grid;place-items:center}
+.stop i{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--c)}
+.stop.fixed i{border-radius:3px;width:16px;height:16px;border-width:4px}
+.leaflet-tooltip.nm{background:none;border:0;box-shadow:none;padding:0;font:700 14px/1.1 Overpass,sans-serif;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+.leaflet-tooltip.nm::before{display:none}
+.zoomed-out .nm{display:none}
+#key{position:absolute;z-index:900;left:10px;bottom:10px;background:#fff;border-radius:6px;padding:8px 10px 6px;font-size:14px;line-height:1.3;max-width:min(300px,70%);box-shadow:0 1px 4px #0005}
+#key:empty{display:none}
+#key b{display:block;margin-bottom:2px}
+#key span{display:flex;align-items:center;gap:8px}
+#key i{flex:none;width:22px;height:12px;border-radius:2px}
+#key i.l{height:0;border-top:4px solid}
+@media(max-width:600px){
+  #map:has(.leaflet-popup)+#key{display:none}
+  #key{right:10px;max-width:none;bottom:26px;padding:6px 8px 4px;font-size:13px;line-height:1.2}
+  #key .ramp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  #key .ramp span{display:block}#key .ramp i{display:block;width:auto;margin-bottom:2px}
+}
+.pop{display:grid;gap:8px;width:210px;font:16px/1.3 Overpass,sans-serif}
+.pop input{width:100%;min-height:44px;font-size:16px;padding:4px 10px;border:2px solid #aab2ba;border-radius:6px}
+.pop select{width:100%;min-height:44px;font-size:16px;padding:4px 8px;border:2px solid #aab2ba;border-radius:6px;background:#fff;color:inherit}
+.pop label{display:grid;gap:4px}
+.pop a,dialog a{color:#00527a;font-weight:700}
+.pop a{display:block;padding:6px 0}
+.pop button{border:0;background:#f7dcdc;color:#8c0d1f;font-weight:700}
+.leaflet-container .leaflet-control-attribution{font-size:13px}
+</style>
+<main>
+  <div id="map"></div>
+  <div id="key"></div>
+  <p id="say" role="status">Loading the network</p>
+</main>
+
+<style>
+#panel{background:var(--line);color:var(--on);padding:10px 0 12px}
+#tabs{display:flex;gap:6px;overflow-x:auto;padding:3px 16px}
+#tabs button{flex:none;border:2px solid var(--on);background:none;color:var(--on);padding:3px 14px 0;font-weight:700}
+#tabs button[aria-pressed=true]{background:var(--on);color:var(--line)}
+#sum{margin:8px 16px 0;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
+#sum b{font-size:20px}
+#sum span{font-size:15px}
+#sum button{border:0;background:none;color:inherit;text-decoration:underline;padding:0;font-size:15px}
+#strip{list-style:none;display:flex;margin:0;padding:26px 16px 0;overflow-x:auto}
+#strip li{flex:1 0 108px;position:relative}
+#strip li:not(:last-child)::before{content:"";position:absolute;left:10px;right:-10px;top:7px;height:6px;background:var(--on)}
+#strip em{position:absolute;left:24px;top:-19px;font-style:normal;font-size:14px;white-space:nowrap}
+#strip em.near,#strip em.far{background:#fff;color:#8c0d1f;font-weight:700;border-radius:4px;padding:1px 6px 0;top:-21px}
+#strip button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;position:relative;border:0;background:none;color:inherit;text-align:left;padding:36px 8px 0 0;font-weight:700;font-size:15px;line-height:1.15;width:100%;min-height:72px}
+#strip button::before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--line);border:5px solid var(--on)}
+#strip small{display:block;font-weight:400;font-size:13px;margin-top:2px}
+@media(max-width:600px){
+  h1{font-size:18px} header{padding:4px 12px} #panel{padding:4px 0 8px} #sum{margin-top:4px} #sum .note{display:none} #strip{padding-top:24px}
+  .stop i{width:15px;height:15px;border-width:4px}
+}
+dialog{border:0;border-radius:10px;padding:18px;width:min(560px,calc(100vw - 32px));color:var(--ink);background:#fff}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 6px;font-size:20px}
+dialog p{margin:0 0 10px}
+textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;border:2px solid #aab2ba;border-radius:6px;padding:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row button,.row a{border:0;background:var(--ink);color:#fff;padding:12px 16px 8px;font-weight:700;border-radius:6px;text-decoration:none;line-height:1.4}
+.row button[value]{background:#e9ecef;color:var(--ink)}
+#guide{max-height:calc(100dvh - 32px);width:min(760px,calc(100vw - 32px));overflow:auto}
+#guide h3{margin:16px 0 4px;font-size:17px}
+#guide ul{margin:0 0 10px;padding-left:20px}
+#guide .scroll{overflow-x:auto}
+#guide table{border-collapse:collapse;width:100%;font-size:15px}
+#guide th,#guide td{text-align:left;padding:8px 10px 6px 0;border-bottom:1px solid #d9dee3;vertical-align:top}
+</style>
+<section id="panel" aria-label="Selected line">
+  <div id="tabs"></div>
+  <p id="sum"></p>
+  <ol id="strip"></ol>
+</section>
+
+<dialog id="guide" aria-labelledby="gt">
+  <form method="dialog">
+    <h2 id="gt" tabindex="-1" autofocus style="outline:0">Buses and BRT in Surabaya</h2>
+    <p>Surabaya has city buses but no true BRT yet. Today's buses share the road with other traffic. The BRT below is a plan, checked in December 2026.</p>
+    <h3>Planned BRT Surabaya Raya</h3>
+    <ul>
+      <li><b>Waru to Tunjungan:</b> Jalan Ahmad Yani, Wonokromo, then Jalan Raya Darmo or Jalan Diponegoro (not decided), Jalan Urip Sumoharjo, Jalan Basuki Rahmat and Tunjungan. About 11 km as drawn here.</li>
+      <li><b>Unesa to the centre:</b> HR Muhammad, Mayjen Sungkono, Indragiri and Dr Soetomo, joining at Jalan Urip Sumoharjo. About 10 km as drawn here.</li>
+      <li><b>Difficult spots:</b> an elevated section is an option at Keputran, and an underground section is being considered towards Tunjungan.</li>
+      <li><b>Phase 2:</b> on to Tanjung Perak. No detailed route is published.</li>
+      <li><b>Lanes:</b> separate from other traffic. The width is not set.</li>
+      <li><b>Status:</b> detailed design runs to March 2027. Construction has no date and may depend on a foreign loan.</li>
+      <li><b>Not published:</b> number of stations, fleet, cost and waiting time.</li>
+    </ul>
+    <h3>Services running now</h3>
+    <p>City fares are Rp5,000, or Rp2,500 for students. Routes change often, so check before you travel. Each link opens a public transport search in Google Maps, which may not list every route.</p>
+    <div class="scroll"><table><thead><tr><th>Route</th><th>Between</th><th>Check</th></tr></thead><tbody id="routes"></tbody></table></div>
+    <p><small>Sources: <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and Wikipedia on <a href="https://en.wikipedia.org/wiki/Suroboyo_Bus" target="_blank" rel="noopener">Suroboyo Bus</a>, <a href="https://en.wikipedia.org/wiki/Wirawiri_Suroboyo" target="_blank" rel="noopener">Wirawiri</a> and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Trans Jatim</a>.</small></p>
+    <div class="row"><button value="close">Close</button></div>
+  </form>
+</dialog>
+<dialog id="out">
+  <form method="dialog">
+    <h2>Export the network</h2>
+    <p>Save this as <b>network.geojson</b> in your repository, replacing the old file. QGIS opens it too.</p>
+    <textarea id="json" readonly aria-label="GeoJSON"></textarea>
+    <div class="row"><button type="button" id="copy">Copy</button><a id="save" download="network.geojson" hidden>Download</a><button value="close">Close</button></div>
+  </form>
+</dialog>
+<dialog id="sure">
+  <form method="dialog">
+    <h2>Reset to the base plan?</h2>
+    <p>This drops your edits in this browser. Undo brings them back until you close the page.</p>
+    <div class="row"><button type="button" id="yes">Reset</button><button value="close">Keep my edits</button></div>
+  </form>
+</dialog>
+<input id="file" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden aria-label="Network file">
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id), KEY='surabaya-metro-v1', WALK=800, TRANSFER=500
+// Google Maps links need no key and copy no Google data into this map
+const GMAP='https://www.google.com/maps/', enc=encodeURIComponent
+const gPlace=([x,y])=>GMAP+'@?api=1&map_action=map&zoom=17&layer=transit&center='+enc(y+','+x)
+const gTrip=(a,b)=>GMAP+'dir/?api=1&travelmode=transit&origin='+enc(a)+'&destination='+enc(b)
+const pin=([x,y])=>y+','+x
+const RAMP=['#fbe3cf','#f3b98c','#e08a4f','#b9561f','#7d320c']      // one hue, darker = more people or a worse walk
+const LAYERS={
+  people:{title:'People per km²',i:2,at:[5000,10000,20000,30000],names:['under 5k','5k to 10k','10k to 20k','20k to 30k','over 30k']},
+  walk:{title:'Share of the 800 m circle you can really walk to',i:3,at:[45,40,30,20],names:['45% or more','40 to 45%','30 to 40%','20 to 30%','under 20%'],down:true},
+  build:{title:'Chance a section goes underground (rough estimate)',at:[10,20,30,40],names:['under 10%','10 to 20%','20 to 30%','30 to 40%','over 40%']},
+  bus:{title:'Walk to the nearest mapped bus stop',i:4,at:[400,800,1200,2000],names:['under 400 m','400 to 800 m','800 m to 1.2 km','1.2 to 2 km','over 2 km']}}
+const TRILLION={up:.86,under:4.36}                              // Rp per km: published URTS estimate, MRT Jakarta phase 2A
+const KINDS={bus:['#00687a',2.5,'','Bus routes and stops mapped in OSM (incomplete)'],old:['#7d8790',2,'3 5','Older bus routes, probably replaced'],brt:['#14181d',4,'10 7','Planned BRT, route still under study'],idea:['#6a2c91',5,'2 9','Ideas for the next line']}
+// Spacing rule by people per km² around the gap: [from density, shortest gap, longest gap]
+const RULE=[[18000,800,1300],[10000,1100,1800],[0,1600,2700]]
+const COLORS=['#007a53','#6a2c91','#8a4b00','#00687a','#a3195b']
+let net, plan, sel, mode='', walk=true, past=[], bending
+const map=L.map('map',{zoomControl:true,zoomSnap:.5,minZoom:10.5,maxZoom:19,maxBounds:[[-7.56,112.44],[-7.08,112.98]]}).setView([-7.29,112.735],12.5)
+map.createPane('names').style.zIndex=310; map.getPane('names').style.pointerEvents='none'
+map.createPane('cells').style.zIndex=300
+map.createPane('transit').style.zIndex=380
+map.createPane('circles').style.zIndex=390
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>').addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
+const ROUTES=[
+  ['Suroboyo Bus R1','Terminal Purabaya','Tanjung Perak'],['Suroboyo Bus R4','Terminal Purabaya','UNAIR Kampus C'],['Suroboyo Bus R5','Terminal Benowo','Jalan Tunjungan'],
+  ['Trans Semanggi K2L','Unesa Lidah Wetan','Kejawan Putih Tambak'],
+  ['Wirawiri FD02','Jalan Mayjend Sungkono','Balai Kota Surabaya'],['Wirawiri FD03','Terminal Intermoda Joyoboyo','Pasar Gunung Anyar'],['Wirawiri FD04','SIER Surabaya','Kota Lama Surabaya'],
+  ['Wirawiri FD05','Jalan Mayjend Sungkono','RSUD Bhakti Dharma Husada'],['Wirawiri FD06','Terminal Intermoda Joyoboyo','Lakarsantri'],['Wirawiri FD07','Terminal Bratang','Stasiun Surabaya Pasar Turi'],
+  ['Wirawiri FD08','Terminal Tambak Osowilangun','Unesa Lidah Wetan'],['Wirawiri FD09','Terminal Menanggal','Terminal Manukan'],['Wirawiri FD10','Terminal Keputih','Bunguran'],
+  ['Wirawiri FD11','Terminal Bratang','Bulak'],['Wirawiri FD12','Terminal Purabaya','Kenjeran Park'],
+  ['Trans Jatim 1','Terminal Porong','Terminal Bunder Gresik'],['Trans Jatim 2','Terminal Kertajaya Mojokerto','Dukuh Menanggal'],['Trans Jatim 5','Terminal Purabaya','Bangkalan']]
+const drawn=L.layerGroup().addTo(map)
+const say=t=>$('say').textContent=t
+
+/* ---- network: a GeoJSON FeatureCollection. Every stop sits exactly on a vertex of its line. ---- */
+const lines=()=>net.features.filter(f=>f.geometry.type==='LineString')
+const lineOf=id=>lines().find(f=>f.properties.id===id)
+const at=(c,p)=>c.findIndex(q=>q[0]===p[0]&&q[1]===p[1])
+const stopsOf=l=>net.features.filter(f=>f.geometry.type==='Point'&&f.properties.line===l.properties.id)
+  .sort((a,b)=>at(l.geometry.coordinates,a.geometry.coordinates)-at(l.geometry.coordinates,b.geometry.coordinates))
+const ll=p=>L.latLng(p[1],p[0]), metres=(a,b)=>ll(a).distanceTo(ll(b))
+const len=c=>c.reduce((s,p,i)=>i?s+metres(c[i-1],p):0,0)
+const round=p=>[+p.lng.toFixed(5),+p.lat.toFixed(5)]
+const official=l=>l.properties.status==='official'
+
+/** Closest point of a line to p, inserted as a vertex when it is not one yet. */
+function anchor(c,p){
+  const P=q=>map.project(ll(q),18); let best
+  c.slice(1).forEach((q,i)=>{
+    const s=L.LineUtil.closestPointOnSegment(P(p),P(c[i]),P(q)), d=s.distanceTo(P(p))
+    if(!best||d<best.d) best={d,i,v:round(map.unproject(s,18))}
+  })
+  if(at(c,best.v)<0) c.splice(best.i+1,0,best.v)
+  return best.v
+}
+/** Move the stop at vertex i to p; the line bends with it, up to the neighbouring stops. */
+function pull(c,i,p,fixedAt){
+  const out=c.map(q=>[...q]), dx=p[0]-c[i][0], dy=p[1]-c[i][1]
+  for(const step of [-1,1]){
+    let j=i; while(c[j+step]&&!(j!==i&&fixedAt.has(j))) j+=step
+    const total=len(step<0?c.slice(j,i+1):c.slice(i,j+1)); let run=0
+    for(let k=i+step;k!==j+step&&total;k+=step){
+      run+=metres(c[k],c[k-step]); const w=Math.max(0,1-run/total)
+      out[k]=[+(c[k][0]+dx*w).toFixed(5),+(c[k][1]+dy*w).toFixed(5)]
+    }
+  }
+  out[i]=p; return out
+}
+/** Throws when a file is not a usable network; puts stray stops back on their line. */
+function check(n){
+  const num=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90
+  if(n?.type!=='FeatureCollection'||!Array.isArray(n.features)) throw Error('This is not a GeoJSON FeatureCollection.')
+  const ids=new Set
+  for(const f of n.features){
+    const g=f?.geometry, p=f?.properties
+    if(g?.type==='LineString'){
+      if(!Array.isArray(g.coordinates)||g.coordinates.length<2||!g.coordinates.every(num)) throw Error('A line has broken coordinates.')
+      if(typeof p?.id!=='string'||ids.has(p.id)) throw Error('Every line needs its own "id".')
+      ids.add(p.id); p.name=String(p.name??p.id)
+      if(!/^#[0-9a-f]{6}$/i.test(p.color)) p.color=COLORS[ids.size%COLORS.length]
+    }else if(g?.type!=='Point'||!num(g.coordinates)) throw Error('Only lines and points can be loaded.')
+  }
+  if(!ids.size) throw Error('There is no line in this file.')
+  for(const f of n.features) if(f.geometry.type==='Point'){
+    const l=n.features.find(x=>x.geometry.type==='LineString'&&x.properties.id===f.properties?.line)
+    if(!l) throw Error('A stop has no matching line.')
+    f.properties.name=String(f.properties.name??'Stop')
+    if(at(l.geometry.coordinates,f.geometry.coordinates)<0) f.geometry.coordinates=anchor(l.geometry.coordinates,f.geometry.coordinates)
+  }
+  return n
+}
+function change(fn){                                   // every edit goes through here: undo, autosave, redraw
+  past.push(JSON.stringify(net)); if(past.length>100) past.shift()
+  fn(); store(); render()
+}
+function store(){ try{localStorage.setItem(KEY,JSON.stringify(net))}catch{ say('This browser cannot save edits. Export before you leave.') } }
+
+/* ---- base map: every street, track and river, drawn from city.json ---- */
+let city
+const merc=lat=>.5-Math.log(Math.tan(Math.PI/4+lat*Math.PI/360))/(2*Math.PI)
+// width in pixels at zoom 15 for each class, footpath to motorway, and the fill of each class
+const WIDE=[.8,2.2,3.4,5.5,7,8.5,9.5,10], FILL=['#cdb9a5','#fff','#fff','#fff','#fdf3cf','#fbe3a6','#f8d28c','#f2b48a'], GRID=512
+function unpack(d){
+  const fx=x=>(d.x0+x/d.q+180)/360, fy=y=>merc(d.y0+y/d.q), buckets=new Map
+  const put=o=>{ for(let i=Math.floor(o.box[0]*2**13);i<=Math.floor(o.box[2]*2**13);i++) for(let j=Math.floor(o.box[1]*2**13);j<=Math.floor(o.box[3]*2**13);j++){ const k=i+'_'+j; buckets.has(k)?buckets.get(k).push(o):buckets.set(k,[o]) } }
+  const shape=(flat,delta)=>{ const p=new Float64Array(flat.length), box=[9,9,-9,-9]; let x=0,y=0
+    for(let i=0;i<flat.length;i+=2){ if(delta){x+=flat[i];y+=flat[i+1]}else{x=flat[i];y=flat[i+1]} const a=p[i]=fx(x), b=p[i+1]=fy(y)
+      if(a<box[0])box[0]=a; if(b<box[1])box[1]=b; if(a>box[2])box[2]=a; if(b>box[3])box[3]=b } return {p,box} }
+  d.ways.forEach(([k,c,n,...rest],id)=>put(Object.assign(shape(rest[0],true),{id,k,c,n})))
+  const areas={}; for(const k of ['land','grey','green','water']) areas[k]=d.areas[k].map(f=>shape(f))
+  areas.river=d.areas.river.map(([c,f])=>Object.assign(shape(f),{c}))
+  const spot=([x,y,...o])=>[fx(x),fy(y),...o]
+  city={buckets,areas,names:d.names,places:d.places.map(spot),stations:d.stations.map(spot)}
+}
+function near(x0,y0,x1,y1){                            // ways whose box touches this box, once each
+  const out=new Map; for(let i=Math.floor(x0*2**13);i<=Math.floor(x1*2**13);i++) for(let j=Math.floor(y0*2**13);j<=Math.floor(y1*2**13);j++) for(const o of city.buckets.get(i+'_'+j)||[]) out.set(o.id,o)
+  return [...out.values()].filter(o=>o.box[2]>=x0&&o.box[0]<=x1&&o.box[3]>=y0&&o.box[1]<=y1)
+}
+const Streets=L.GridLayer.extend({createTile({x,y,z}){
+  const t=document.createElement('canvas'), r=Math.min(devicePixelRatio||1,2), g=t.getContext('2d'), n=2**z, size=GRID, k=n*256
+  t.width=t.height=size*r; g.scale(r,r); g.lineJoin=g.lineCap='round'
+  const x0=x*size/k, y0=y*size/k, pad=20/k, box=[x0-pad,y0-pad,x0+size/k+pad,y0+size/k+pad], hit=o=>o.box[2]>=box[0]&&o.box[0]<=box[2]&&o.box[3]>=box[1]&&o.box[1]<=box[3]
+  const trace=(q,p)=>{ for(let i=0;i<p.length;i+=2) q[i?'lineTo':'moveTo']((p[i]-x0)*k,(p[i+1]-y0)*k) }
+  const fill=(list,c,rule)=>{ const q=new Path2D; for(const o of list) if(hit(o)){ if(rule) trace(q,o.p); else {const one=new Path2D;trace(one,o.p);g.fillStyle=c;g.fill(one)} } if(rule){g.fillStyle=c;g.fill(q,rule)} }
+  const {areas}=city, up=1.6**(z-15)
+  fill(areas.land,'#f1eee8','evenodd'); fill(areas.grey,'#e6e3e4'); fill(areas.green,'#d5e6c8'); fill(areas.water,'#b5d3e2','evenodd')
+  for(const c of [0,1,2]){ const q=new Path2D; for(const o of areas.river) if(o.c===c&&hit(o)) trace(q,o.p); g.strokeStyle='#b5d3e2'; g.lineWidth=Math.max(.5,[1.4,3,7][c]*up); if(c||z>=13) g.stroke(q) }
+  const paths=WIDE.map(()=>new Path2D), rail=[0,1,2].map(()=>new Path2D)
+  for(const o of near(...box)) trace(o.k==='t'?rail[o.c]:paths[o.c],o.p)
+  const w=c=>WIDE[c]*up
+  // small streets stay visible when zoomed out: a thin grey line, then white with a grey edge once there is room
+  for(let c=0;c<8;c++){ if(!c&&z<15) continue; const thin=c<4&&w(c)<2.2
+    g.strokeStyle=thin?(c<3?'#bdb8b2':'#a9a49e'):c<4?'#c4beb7':c<7?'#cfa95c':'#c9795a'; g.lineWidth=thin?Math.max(c<3?.45:.9,w(c)):w(c)+1.6; if(!c){g.strokeStyle=FILL[0];g.setLineDash([3,3])} g.stroke(paths[c]); g.setLineDash([]) }
+  for(let c=1;c<8;c++) if(!(c<4&&w(c)<2.2)){ g.strokeStyle=FILL[c]; g.lineWidth=Math.max(1,w(c)); g.stroke(paths[c]) }
+  // existing railway: dark line with white dashes; yards and sidings thin; unused track dotted
+  g.lineCap='butt'; const v=Math.min(1.5,Math.max(1,up))
+  g.strokeStyle='#8c8c8c'; g.lineWidth=1.2; g.setLineDash([2,4]); g.stroke(rail[2]); g.setLineDash([]); g.strokeStyle='#6b6b6b'; g.lineWidth=z<14?.8:1.6; g.stroke(rail[1])
+  g.strokeStyle='#33363a'; g.lineWidth=3.4*v; g.stroke(rail[0]); g.strokeStyle='#fff'; g.lineWidth=1.8*v; g.setLineDash([7,7]); g.stroke(rail[0])
+  return t
+}})
+const labels=document.createElement('canvas'); map.getPane('names').append(labels)
+function nameStreets(){
+  if(!city) return
+  const z=map.getZoom(), s=map.getSize(), r=Math.min(devicePixelRatio||1,2), k=2**z*256, o=map.getPixelBounds().min, g=labels.getContext('2d'), taken=[]
+  labels.width=s.x*r; labels.height=s.y*r; labels.style.width=s.x+'px'; labels.style.height=s.y+'px'; L.DomUtil.setPosition(labels,map.containerPointToLayerPoint([0,0]))
+  g.scale(r,r); g.textAlign='center'; g.textBaseline='middle'; g.lineJoin='round'
+  const free=(x,y,w,h)=>{ if(x-w<0||y-h<0||x+w>s.x||y+h>s.y||taken.some(b=>Math.abs(b[0]-x)<b[2]+w&&Math.abs(b[1]-y)<b[3]+h)) return false; taken.push([x,y,w,h]); return true }
+  const write=(t,x,y,font,color,a=0)=>{ g.save(); g.translate(x,y); g.rotate(a); g.font=font; g.lineWidth=3.5; g.strokeStyle='#ffffffe0'; g.strokeText(t,0,0); g.fillStyle=color; g.fillText(t,0,0); g.restore() }
+  if(net&&z>=12.5) for(const f of net.features) if(f.geometry.type==='Point'){      // leave room for the stop names
+    const p=map.latLngToContainerPoint(ll(f.geometry.coordinates)), w=f.properties.name.length*4+14; taken.push([p.x+w-6,p.y,w,10]) }
+  for(const [X,Y,t] of city.stations){ const x=X*k-o.x,y=Y*k-o.y; if(z<12||x<0||y<0||x>s.x||y>s.y) continue
+    g.fillStyle='#33363a'; g.fillRect(x-4,y-4,8,8); g.fillStyle='#fff'; g.fillRect(x-1.5,y-1.5,3,3); if(free(x,y+13,t.length*3.6,8)) write(t,x,y+13,'700 13px Overpass,sans-serif','#33363a') }
+  for(const [X,Y,t,c] of [...city.places].sort((a,b)=>a[3]-b[3])){ if(z<[9,10,11.5,13,14.5][c]||z>=16.5) continue; const x=X*k-o.x,y=Y*k-o.y, f=c<3?14:13
+    if(free(x,y,t.length*f*.3,f*.8)) write(t,x,y,(c<3?'700 ':'400 ')+f+'px Overpass,sans-serif','#5b5148') }
+  if(z<13.5) return
+  const least=z<14.5?5:z<15.5?3:z<16.5?2:1, seen=new Map
+  const list=near(o.x/k,o.y/k,(o.x+s.x)/k,(o.y+s.y)/k).filter(w=>w.k==='r'&&w.n>=0&&w.c>=least).sort((a,b)=>b.c-a.c||(b.box[2]-b.box[0]+b.box[3]-b.box[1])-(a.box[2]-a.box[0]+a.box[3]-a.box[1]))
+  for(const w of list){
+    const t=city.names[w.n], half=t.length*3.3, p=w.p; let best=0,i0=-1,L2=0
+    for(let i=2;i<p.length;i+=2){ const d=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1])*k; L2+=d; if(d>best){best=d;i0=i} }
+    if(L2<half*1.4) continue
+    const x=(p[i0]+p[i0-2])/2*k-o.x, y=(p[i0+1]+p[i0-1])/2*k-o.y; let a=Math.atan2(p[i0+1]-p[i0-1],p[i0]-p[i0-2]); if(a>Math.PI/2)a-=Math.PI; if(a<-Math.PI/2)a+=Math.PI
+    if((seen.get(w.n)||[]).some(q=>Math.hypot(q[0]-x,q[1]-y)<260)) continue
+    if(free(x,y,Math.abs(Math.cos(a))*half+5,Math.abs(Math.sin(a))*half+6)){ write(t,x,y,(w.c>3?'700 ':'400 ')+'13px Overpass,sans-serif','#4a433c',a); seen.set(w.n,[...(seen.get(w.n)||[]),[x,y]]) }
+  }
+}
+map.on('moveend resize',nameStreets)
+
+/* ---- elevated or underground ---- */
+let build={}
+/** Average room between buildings and chance of underground along a stretch, from points within 60 m of it. */
+function digging(part){
+  const q=[]; for(const l of Object.values(build)) for(const b of l) if(part.some((p,i)=>i&&toSeg(b,part[i-1],p)<60)) q.push(b)
+  return q.length?{room:Math.round(q.reduce((a,b)=>a+b[2],0)/q.length),chance:Math.round(q.reduce((a,b)=>a+b[3],0)/q.length)}:null
+}
+function toSeg(p,a,b){ const ax=(a[0]-p[0])*KX,ay=(a[1]-p[1])*KY,bx=(b[0]-p[0])*KX,by=(b[1]-p[1])*KY,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))); return Math.hypot(ax+t*dx,ay+t*dy) }
+/** The stretches of a line after each stop, with how each is built. */
+function stretches(l){
+  const c=l.geometry.coordinates, st=stopsOf(l)
+  return st.slice(0,-1).map((s,i)=>({stop:s,to:st[i+1],under:s.properties.next==='under',part:c.slice(at(c,s.geometry.coordinates),at(c,st[i+1].geometry.coordinates)+1)}))
+}
+const cost=l=>{ const under=stretches(l).filter(x=>x.under).reduce((a,x)=>a+len(x.part),0); return ((len(l.geometry.coordinates)-under)*TRILLION.up+under*TRILLION.under)/1000 }
+
+/* ---- people near a stop ---- */
+let cells=[]
+const KX=111320*Math.cos(7.28*Math.PI/180), KY=110574
+/** Residents in the straight 800 m circle, times how walkable the nearest cell is. Within about 13% of a street-network count. */
+function around(p){
+  let people=0, best=1e9, share=0
+  for(const c of cells){ const d=Math.hypot((c[0]-p[0])*KX,(c[1]-p[1])*KY); if(d<=WALK)people+=c[2]*.0625; if(d<best){best=d;share=c[3]/100} }
+  return {density:people/(Math.PI*.64),walk:best<400?people*share:0}
+}
+function middle(c){ let half=len(c)/2; for(let i=1;i<c.length;i++){ const d=metres(c[i-1],c[i]); if(d>=half){const t=half/d;return [c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t]} half-=d } return c[0] }
+
+/* ---- drawing ---- */
+const ink=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return r*.299+g*.587+b*.114>150?'#14181d':'#fff'}
+const el=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text},props)
+const go=(text,href)=>el('a',text,{href,target:'_blank',rel:'noopener'})
+const kmText=m=>(m/1000).toFixed(1)+' km'
+function render(){
+  if(!lineOf(sel)) sel=lines()[0].properties.id
+  drawn.clearLayers()
+  for(const l of [...lines()].sort((a,b)=>(a.properties.id===sel)-(b.properties.id===sel))) drawLine(l)
+  const l=lineOf(sel), p=l.properties, st=stopsOf(l), c=l.geometry.coordinates
+  document.documentElement.style.setProperty('--line',p.color)
+  document.documentElement.style.setProperty('--on',ink(p.color))
+  $('tabs').replaceChildren(...lines().map(x=>{
+    const b=el('button',x.properties.name,{onclick(){stopMode();sel=x.properties.id;render();$('strip').scrollLeft=0}})
+    b.setAttribute('aria-pressed',x.properties.id===sel); return b }))
+  const span=st.length>1?len(c.slice(at(c,st[0].geometry.coordinates),at(c,st.at(-1).geometry.coordinates)+1)):0
+  $('sum').replaceChildren(el('b',kmText(len(c))),el('span',`${st.length} stops`+(span?`, ${kmText(span/(st.length-1))} apart on average`:'')))
+  if(!official(l)) $('sum').append(el('span','about Rp'+cost(l).toFixed(1)+' trillion to build'))
+  if(p.note) $('sum').append(el('span',p.note,{className:'note'}))
+  if(!official(l)) $('sum').append(el('button','Rename',{onclick:()=>renameLine(l)}))
+  if(!official(l)&&lines().length>1) $('sum').append(el('button','Delete line',{onclick(){stopMode();change(()=>net.features=net.features.filter(f=>f!==l&&f.properties.line!==p.id))}}))
+  $('strip').replaceChildren(...st.map((s,i)=>{
+    const li=el('li',''), q=s.geometry.coordinates, b=el('button',s.properties.name,{onclick(){map.setView(ll(q),Math.max(map.getZoom(),14),{animate:false});s.open?.()}})
+    for(const o of net.features) if(o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,q)<=TRANSFER)
+      b.append(el('small',`${lineOf(o.properties.line).properties.name.split(' ')[0]} at ${o.properties.name}, ${Math.round(metres(o.geometry.coordinates,q)/10)*10} m`))
+    if(cells.length&&!official(l)) b.append(el('small','about '+(Math.round(around(q).walk/100)*100).toLocaleString('en-US')+' residents'))
+    if(st[i+1]){
+      const part=c.slice(at(c,q),at(c,st[i+1].geometry.coordinates)+1), gap=len(part), e=el('em',kmText(gap)+(s.properties.next==='under'?', under':''))
+      if(cells.length&&!official(l)){
+        const [,lo,hi]=RULE.find(r=>around(middle(part)).density>=r[0])
+        if(gap<lo*.93){e.className='near';e.textContent+=', too close'} else if(gap>hi*1.07){e.className='far';e.textContent+=', too far'}
+      }
+      li.append(e)
+    }
+    li.append(b); return li }))
+  $('undo').disabled=!past.length; map.invalidateSize({pan:false})
+  $('bend').disabled=official(l)
+  nameStreets()
+}
+function drawLine(l){
+  const p=l.properties, on=p.id===sel, c=l.geometry.coordinates, st=stopsOf(l)
+  const casing=L.polyline(c.map(ll),{color:'#fff',weight:on?12:9,interactive:false,pmIgnore:true}).addTo(drawn)
+  const path=L.polyline(c.map(ll),{color:p.color,weight:on?7:5}).addTo(drawn)
+  const dashes=official(l)?[]:stretches(l).filter(x=>x.under).map(x=>L.polyline(x.part.map(ll),{color:'#fff',weight:on?4:3,dashArray:'7 8',lineCap:'butt',interactive:false,pmIgnore:true}).addTo(drawn))
+  path.on('click',e=>{ if(mode)return; L.DomEvent.stop(e); sel=p.id; render() })
+  l.path=path; Object.defineProperty(l,'path',{enumerable:false})
+  for(const s of st){
+    const q=s.geometry.coordinates, fixed=s.properties.fixed===true
+    const ring=walk&&L.circle(ll(q),{radius:WALK,pane:'circles',color:p.color,weight:1,fillOpacity:on?.16:.07,interactive:false,pmIgnore:true}).addTo(drawn)
+    const icon=L.divIcon({className:'stop'+(fixed?' fixed':''),iconSize:[36,36],html:'<i></i>'})
+    const m=L.marker(ll(q),{icon,draggable:!fixed,title:s.properties.name,alt:s.properties.name,zIndexOffset:on?500:0}).addTo(drawn)
+    m.getElement().style.setProperty('--c',p.color)
+    m.bindTooltip(el('span',s.properties.name),{permanent:true,direction:'right',offset:[12,0],className:'nm'})
+    let next
+    const i=at(c,q), stopsAt=new Set(st.map(x=>at(c,x.geometry.coordinates)))
+    m.on('dragstart',()=>dashes.forEach(d=>d.remove()))
+    m.on('drag',()=>{
+      const to=round(m.getLatLng())
+      if(official(l)){ next={c:c.map(x=>[...x])}; next.v=anchor(next.c,to) }   // real track stays put, the stop slides along it
+      else next={c:pull(c,i,to,stopsAt),v:to}
+      path.setLatLngs(next.c.map(ll)); casing.setLatLngs(next.c.map(ll)); if(ring) ring.setLatLng(ll(next.v))
+    })
+    m.on('dragend',()=>next&&change(()=>{ l.geometry.coordinates=next.c; s.geometry.coordinates=next.v; sel=p.id }))
+    m.on('click',()=>{ if(!mode) openStop() })
+    const openStop=()=>{
+      const box=el('div','',{className:'pop'})
+      if(fixed) box.append(el('b',s.properties.name),el('span','Existing station, kept fixed.'))
+      else{
+        const name=el('input','',{value:s.properties.name,maxLength:40}); name.setAttribute('aria-label','Stop name')
+        name.onchange=()=>name.value.trim()&&change(()=>s.properties.name=name.value.trim())
+        box.append(name,el('span','Drag the stop to move it.'))
+        const sec=stretches(l).find(x=>x.stop===s)
+        if(sec){
+          const w=el('label','To '+sec.to.properties.name+', '+kmText(len(sec.part))), pick=el('select',''), d=digging(sec.part)
+          pick.append(new Option('Elevated, Rp'+(len(sec.part)*TRILLION.up/1000).toFixed(1)+' T','up'),new Option('Underground, Rp'+(len(sec.part)*TRILLION.under/1000).toFixed(1)+' T','under')); pick.value=sec.under?'under':'up'
+          pick.onchange=()=>change(()=>{ if(pick.value==='under') s.properties.next='under'; else delete s.properties.next }); w.append(pick)
+          box.append(w); if(d) box.append(el('span',`About ${d.room} m between buildings. Chance of underground: ${d.chance}%.`))
+        }
+        if(st.length>2) box.append(el('button','Delete stop',{onclick:()=>change(()=>net.features=net.features.filter(f=>f!==s))}))
+      }
+      const after=st[st.indexOf(s)+1]
+      box.append(go('Transport here in Google Maps',gPlace(q))); if(after) box.append(go('Today to '+after.properties.name+' by bus or train',gTrip(pin(q),pin(after.geometry.coordinates))))
+      L.popup({offset:[0,-8],maxHeight:Math.max(150,map.getSize().y-70),autoPanPadding:[8,8]}).setLatLng(ll(q)).setContent(box).addTo(drawn)
+    }
+    Object.defineProperty(s,'open',{value:openStop,configurable:true})
+  }
+}
+function renameLine(l){
+  const i=el('input','',{value:l.properties.name,maxLength:40}); i.setAttribute('aria-label','Line name')
+  i.style.cssText='min-height:44px;font-size:16px;padding:4px 10px;border:0;border-radius:6px;color:#14181d;background:#fff'
+  const done=()=>i.value.trim()&&i.value.trim()!==l.properties.name?change(()=>l.properties.name=i.value.trim()):render()
+  i.onblur=done; i.onkeydown=e=>e.key==='Enter'&&i.blur(); $('sum').replaceChildren(i); i.focus()
+}
+
+/* ---- modes ---- */
+const HELP={add:'Tap the selected line where the new stop should go.',draw:'Tap to place corners, then press Done.',bend:'Drag the handles to bend the line, then press Done.'}
+const LABEL={add:'Add stop',draw:'New line',bend:'Bend line'}
+function start(m){
+  if(mode===m) return finish()
+  stopMode(); mode=m; say(HELP[m]); $(m).setAttribute('aria-pressed',true); if(m!=='add') $(m).textContent='Done'
+  if(m==='draw') map.pm.enableDraw('Line',{snappable:true,snapDistance:15,finishOn:null,tooltips:false})
+  if(m==='bend'){ bending=lineOf(sel); drawn.eachLayer(x=>x instanceof L.Marker&&x.setOpacity(.25)); bending.path.pm.enable({allowSelfIntersection:true}) }
+}
+function finish(){                                     // keep the work, then leave the mode
+  if(mode==='draw'){
+    if((map.pm.Draw.Line._layer?.getLatLngs().length||0)<2) return say('A line needs at least two corners.')
+    return map.pm.Draw.Line._finishShape()             // fires pm:create below
+  }
+  if(mode==='bend'){
+    const l=bending, c=l.path.getLatLngs().map(round), st=stopsOf(l); stopMode()
+    return change(()=>{ l.geometry.coordinates=c; for(const s of st) s.geometry.coordinates=anchor(c,s.geometry.coordinates) })
+  }
+  stopMode()
+}
+function stopMode(){
+  if(!mode) return
+  const m=mode; mode=''; say(''); $(m).setAttribute('aria-pressed',false); $(m).textContent=LABEL[m]
+  if(m==='draw') map.pm.disableDraw()
+  if(m==='bend'){ bending.path.pm.disable(); bending=null; render() }
+}
+map.on('pm:create',e=>{
+  const c=e.layer.getLatLngs().map(round).filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1]); e.layer.remove(); stopMode()
+  if(c.length<2) return
+  let n=lines().length+1; while(lineOf('L'+n)) n++
+  change(()=>{
+    sel='L'+n
+    net.features.push({type:'Feature',properties:{id:sel,name:'Line '+n,color:COLORS[n%COLORS.length],status:'mine'},geometry:{type:'LineString',coordinates:c}},
+      ...[c[0],c.at(-1)].map((p,i)=>({type:'Feature',properties:{line:sel,name:i?'End':'Start'},geometry:{type:'Point',coordinates:[...p]}})))
+  })
+})
+map.on('click',e=>{
+  if(mode!=='add') return
+  const l=lineOf(sel), c=l.geometry.coordinates.map(p=>[...p]), v=anchor(c,round(e.latlng))
+  if(map.latLngToContainerPoint(ll(v)).distanceTo(e.containerPoint)>40) return say('Tap closer to the selected line.')
+  if(stopsOf(l).some(s=>metres(s.geometry.coordinates,v)<50)) return say('There is already a stop here.')
+  stopMode()
+  change(()=>{ l.geometry.coordinates=c; net.features.push({type:'Feature',properties:{line:sel,name:'New stop'},geometry:{type:'Point',coordinates:v}}) })
+  net.features.at(-1).open()
+})
+map.on('zoomend',()=>map.getContainer().classList.toggle('zoomed-out',map.getZoom()<12.5))
+addEventListener('keydown',e=>{ if(e.key==='Escape') stopMode() })
+
+/* ---- buttons ---- */
+for(const m of ['add','draw','bend']) $(m).onclick=()=>start(m)
+$('walk').onclick=()=>{ stopMode(); walk=!walk; $('walk').setAttribute('aria-pressed',walk); render() }
+$('lines').onclick=()=>{ const on=$('lines').getAttribute('aria-pressed')!=='true'; $('lines').setAttribute('aria-pressed',on); on?transit.addTo(map):transit.remove(); showStops(); key() }
+$('info').onclick=()=>{ stopMode(); $('guide').showModal() }
+$('routes').replaceChildren(...ROUTES.map(([n,a,b])=>{ const t=el('tr',''), c=el('td',''); c.append(go('Google Maps',gTrip(a.includes('Surabaya')?a:a+', Surabaya',b.includes('Surabaya')?b:b+', Surabaya'))); t.append(el('td',n),el('td',a+' and '+b),c); return t }))
+$('layer').onchange=()=>{ paint(); key() }
+$('undo').onclick=()=>{ stopMode(); if(past.length){ net=JSON.parse(past.pop()); store(); render() } }
+$('reset').onclick=()=>$('sure').showModal()
+$('yes').onclick=()=>{ $('sure').close(); stopMode(); change(()=>net=JSON.parse(plan)); try{localStorage.removeItem(KEY)}catch{} }
+$('export').onclick=()=>{
+  stopMode(); const t=JSON.stringify(net,null,1); $('json').value=t; $('copy').textContent='Copy'
+  if(self===top){ URL.revokeObjectURL($('save').href); $('save').href=URL.createObjectURL(new Blob([t],{type:'application/geo+json'})); $('save').hidden=false }  // framed previews block downloads
+  $('out').showModal()
+}
+$('copy').onclick=async()=>{ try{await navigator.clipboard.writeText($('json').value);$('copy').textContent='Copied'}catch{$('json').select();$('copy').textContent='Selected, now copy it'} }
+$('import').onclick=()=>$('file').click()
+$('file').onchange=async()=>{
+  const f=$('file').files[0]; $('file').value=''; if(!f) return
+  stopMode()
+  try{ const n=check(JSON.parse(await f.text())); change(()=>net=n); say('') }
+  catch(e){ say('Could not load the file. '+(e instanceof SyntaxError?'It is not valid JSON.':e.message)) }
+}
+
+/* ---- data layers ---- */
+const canvas=L.canvas({pane:'transit',tolerance:6}), shade=L.layerGroup().addTo(map)
+function describe(f,x){
+  const p=f.properties, c=f.geometry.coordinates; x.bindTooltip(el('span',p.name),{sticky:true})
+  x.on('click',e=>{
+    if(mode) return
+    L.DomEvent.stop(e); const box=el('div','',{className:'pop'}); box.append(el('b',p.name)); if(p.info) box.append(el('span',p.info))
+    if(f.geometry.type==='Point') box.append(go('See it in Google Maps',gPlace(c)))
+    else { const parts=f.geometry.type==='LineString'?[c]:c; box.append(go(p.kind==='bus'?'Plan this trip in Google Maps':'Same trip today in Google Maps',gTrip(pin(parts[0][0]),pin(parts.at(-1).at(-1))))) }
+    L.popup().setLatLng(e.latlng).setContent(box).openOn(map)
+  })
+}
+const transit=L.geoJSON(null,{pmIgnore:true,pane:'transit',renderer:canvas,onEachFeature:describe,
+  style:f=>{const [color,weight,dashArray]=KINDS[f.properties.kind];return {color,weight,dashArray,opacity:.85}}})
+const stops=L.geoJSON(null,{onEachFeature:describe,
+  pointToLayer:(f,at)=>{const t=f.properties.kind==='terminal';return L.circleMarker(at,{pmIgnore:true,pane:'transit',renderer:canvas,radius:t?7:4,color:t?'#fff':KINDS.bus[0],weight:2,fillColor:t?KINDS.bus[0]:'#fff',fillOpacity:1})}})
+/** About 1,000 stops, so they wait until there is room for them. */
+function showStops(){ $('lines').getAttribute('aria-pressed')==='true'&&map.getZoom()>=13.5?stops.addTo(map):stops.remove() }
+map.on('zoomend',showStops)
+function paint(){
+  shade.clearLayers(); const y=LAYERS[$('layer').value]; if(!y) return
+  if($('layer').value==='build'){
+    for(const pts of Object.values(build)){
+      const run=pts.map(b=>y.at.filter(v=>b[3]>=v).length); let a=0
+      for(let i=1;i<=run.length;i++) if(i===run.length||run[i]!==run[a]){ L.polyline(pts.slice(a,i+1).map(ll),{pane:'transit',color:RAMP[run[a]],weight:17,lineCap:'butt',interactive:false,pmIgnore:true}).addTo(shade); a=i }
+    }
+    return
+  }
+  const w=125/KX, h=125/KY, r=L.canvas({pane:'cells'})
+  for(const c of cells){
+    const n=y.at.filter(v=>y.down?c[y.i]<v:c[y.i]>=v).length
+    L.rectangle([[c[1]-h,c[0]-w],[c[1]+h,c[0]+w]],{renderer:r,stroke:false,fillColor:RAMP[n],fillOpacity:.55,interactive:false,pmIgnore:true}).addTo(shade)
+  }
+}
+function key(){
+  const y=LAYERS[$('layer').value], out=[], row=(css,line,t)=>{const a=el('span',''),i=el('i','');i.className=line?'l':'';i.style.cssText=css;a.append(i,t);return a}
+  if(y){ out.push(el('b',y.title)); const g=el('div','',{className:'ramp'}); g.append(...y.names.map((t,i)=>row('background:'+RAMP[i],false,t))); out.push(g) }
+  if($('lines').getAttribute('aria-pressed')==='true') for(const [c,,d,t] of Object.values(KINDS)) out.push(row(`border-color:${c};border-top-style:${d?'dashed':'solid'}`,true,t))
+  if(out.length) out.push(row('border-color:#33363a;border-top-style:dashed',true,'Existing railway'))
+  $('key').replaceChildren(...out)
+}
+
+/* ---- load ---- */
+const fit=()=>{ map.invalidateSize(); map.fitBounds(L.latLngBounds(lineOf(sel).geometry.coordinates.map(ll)),{padding:[20,20]}) }     // the panel height changes with its content
+const get=f=>fetch(f).then(r=>r.ok?r.text():Promise.reject(Error(r.status)))
+const streets=async()=>{                              // 4 MB, so show how much has arrived
+  const r=await fetch('city.json'); if(!r.ok) throw Error(r.status)
+  const read=r.body.getReader(), bits=[]; let got=0
+  for(let x;!(x=await read.read()).done;){ bits.push(x.value); got+=x.value.length; if(!mode&&net) say(`Loading the streets, ${(got/1e6).toFixed(1)} MB`) }
+  unpack(JSON.parse(await new Blob(bits).text())); new Streets({tileSize:GRID,maxZoom:19}).addTo(map); nameStreets(); if(!mode) say('')
+}
+streets().catch(()=>say('The streets did not load. Reload the page to try again.'))
+get('build.json').then(t=>{build=JSON.parse(t).lines;paint()}).catch(()=>{})
+get('transit.geojson').then(t=>{ const all=JSON.parse(t).features, point=f=>f.geometry.type==='Point'; transit.addData(all.filter(f=>!point(f))); stops.addData(all.filter(point)) }).catch(()=>{$('lines').disabled=true})
+get('cells.json').then(t=>{cells=JSON.parse(t).cells;if(net){render();fit()}}).catch(()=>{$('layer').disabled=true})
+get('network.geojson').then(t=>{
+  plan=JSON.stringify(check(JSON.parse(t))); net=JSON.parse(plan); say('')
+  try{ const s=localStorage.getItem(KEY); if(s){ net=check(JSON.parse(s)); say('Showing your saved edits. Reset loads the 15 suggested stops.'); setTimeout(()=>mode||say(''),8000) } }catch{ net=JSON.parse(plan) }
+  sel=lineOf('URTS')?'URTS':lines()[0].properties.id
+  render(); fit()
+}).catch(()=>say('The network file did not load. Open this page from GitHub Pages or a local server, not as a file.'))
+}
+</script>
+</body>
+</html>

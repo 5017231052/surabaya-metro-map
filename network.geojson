@@ -1,0 +1,750 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "SRRL",
+    "name": "SRRL phase 1",
+    "color": "#c8102e",
+    "status": "official",
+    "note": "Real track and stations. Phase 1A is Gubeng to Sidoarjo."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      112.73099,
+      -7.24817
+     ],
+     [
+      112.73235,
+      -7.24699
+     ],
+     [
+      112.73215,
+      -7.24711
+     ],
+     [
+      112.73239,
+      -7.24684
+     ],
+     [
+      112.73189,
+      -7.24727
+     ],
+     [
+      112.7325,
+      -7.24654
+     ],
+     [
+      112.7329,
+      -7.24493
+     ],
+     [
+      112.73321,
+      -7.24456
+     ],
+     [
+      112.73375,
+      -7.24432
+     ],
+     [
+      112.73901,
+      -7.24512
+     ],
+     [
+      112.73998,
+      -7.24493
+     ],
+     [
+      112.74195,
+      -7.24415
+     ],
+     [
+      112.74819,
+      -7.24357
+     ],
+     [
+      112.74986,
+      -7.24375
+     ],
+     [
+      112.7517,
+      -7.2446
+     ],
+     [
+      112.75281,
+      -7.24608
+     ],
+     [
+      112.75331,
+      -7.24786
+     ],
+     [
+      112.7522,
+      -7.26531
+     ],
+     [
+      112.75159,
+      -7.27159
+     ],
+     [
+      112.74728,
+      -7.29109
+     ],
+     [
+      112.74612,
+      -7.29324
+     ],
+     [
+      112.74266,
+      -7.29759
+     ],
+     [
+      112.73966,
+      -7.30175
+     ],
+     [
+      112.73687,
+      -7.30496
+     ],
+     [
+      112.73636,
+      -7.30589
+     ],
+     [
+      112.73069,
+      -7.33233
+     ],
+     [
+      112.7295,
+      -7.34023
+     ],
+     [
+      112.72945,
+      -7.35265
+     ],
+     [
+      112.72927,
+      -7.36958
+     ],
+     [
+      112.72849,
+      -7.38186
+     ],
+     [
+      112.72886,
+      -7.38594
+     ],
+     [
+      112.72857,
+      -7.38894
+     ],
+     [
+      112.72767,
+      -7.39527
+     ],
+     [
+      112.72663,
+      -7.40845
+     ],
+     [
+      112.72592,
+      -7.41283
+     ],
+     [
+      112.72369,
+      -7.4233
+     ],
+     [
+      112.72284,
+      -7.42841
+     ],
+     [
+      112.72166,
+      -7.43268
+     ],
+     [
+      112.72096,
+      -7.43428
+     ],
+     [
+      112.72014,
+      -7.43551
+     ],
+     [
+      112.7165,
+      -7.43976
+     ],
+     [
+      112.71485,
+      -7.44306
+     ],
+     [
+      112.71443,
+      -7.4446
+     ],
+     [
+      112.71411,
+      -7.4484
+     ],
+     [
+      112.71271,
+      -7.45616
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Pasar Turi",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.73099,
+     -7.24817
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Gubeng",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.7522,
+     -7.26531
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Wonokromo",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.73966,
+     -7.30175
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Waru",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.72945,
+     -7.35265
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Gedangan",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.72857,
+     -7.38894
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "SRRL",
+    "name": "Sidoarjo",
+    "fixed": true
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.71271,
+     -7.45616
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "id": "URTS",
+    "name": "URTS Unesa–ITS",
+    "color": "#0057b8",
+    "status": "assumed",
+    "note": "Suggested stops, placed by where people live. The published option is 18.8 km with 14 stations."
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      112.67086,
+      -7.2985
+     ],
+     [
+      112.6737,
+      -7.29849
+     ],
+     [
+      112.67563,
+      -7.29871
+     ],
+     [
+      112.67582,
+      -7.29344
+     ],
+     [
+      112.6765,
+      -7.29085
+     ],
+     [
+      112.67731,
+      -7.28911
+     ],
+     [
+      112.67833,
+      -7.28824
+     ],
+     [
+      112.67875,
+      -7.28758
+     ],
+     [
+      112.68399,
+      -7.2822
+     ],
+     [
+      112.68604,
+      -7.28295
+     ],
+     [
+      112.68877,
+      -7.28324
+     ],
+     [
+      112.69271,
+      -7.28451
+     ],
+     [
+      112.70164,
+      -7.28668
+     ],
+     [
+      112.70759,
+      -7.28848
+     ],
+     [
+      112.71585,
+      -7.29121
+     ],
+     [
+      112.71896,
+      -7.29178
+     ],
+     [
+      112.72884,
+      -7.29255
+     ],
+     [
+      112.7302,
+      -7.29325
+     ],
+     [
+      112.73167,
+      -7.2944
+     ],
+     [
+      112.72922,
+      -7.29761
+     ],
+     [
+      112.73133,
+      -7.29928
+     ],
+     [
+      112.73289,
+      -7.29866
+     ],
+     [
+      112.73742,
+      -7.29843
+     ],
+     [
+      112.73881,
+      -7.29761
+     ],
+     [
+      112.73915,
+      -7.2969
+     ],
+     [
+      112.73914,
+      -7.29553
+     ],
+     [
+      112.73935,
+      -7.29559
+     ],
+     [
+      112.73904,
+      -7.29016
+     ],
+     [
+      112.73926,
+      -7.28874
+     ],
+     [
+      112.74063,
+      -7.28136
+     ],
+     [
+      112.74066,
+      -7.28119
+     ],
+     [
+      112.74397,
+      -7.2797
+     ],
+     [
+      112.74318,
+      -7.27771
+     ],
+     [
+      112.74331,
+      -7.27496
+     ],
+     [
+      112.74357,
+      -7.27393
+     ],
+     [
+      112.74501,
+      -7.27174
+     ],
+     [
+      112.74915,
+      -7.26764
+     ],
+     [
+      112.74986,
+      -7.26607
+     ],
+     [
+      112.75137,
+      -7.26632
+     ],
+     [
+      112.75144,
+      -7.26661
+     ],
+     [
+      112.75117,
+      -7.26766
+     ],
+     [
+      112.75068,
+      -7.26859
+     ],
+     [
+      112.75092,
+      -7.26993
+     ],
+     [
+      112.75049,
+      -7.27051
+     ],
+     [
+      112.74919,
+      -7.27683
+     ],
+     [
+      112.74927,
+      -7.27702
+     ],
+     [
+      112.7502,
+      -7.27724
+     ],
+     [
+      112.76231,
+      -7.27929
+     ],
+     [
+      112.77184,
+      -7.2804
+     ],
+     [
+      112.77644,
+      -7.28046
+     ],
+     [
+      112.78082,
+      -7.28052
+     ],
+     [
+      112.78096,
+      -7.2807
+     ],
+     [
+      112.78988,
+      -7.27946
+     ],
+     [
+      112.79053,
+      -7.27961
+     ],
+     [
+      112.79078,
+      -7.27945
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Unesa Lidah Wetan",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.67086,
+     -7.2985
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Pakuwon Mall",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.67731,
+     -7.28911
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "HR Muhammad",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.69271,
+     -7.28451
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Mayjen Sungkono",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.70759,
+     -7.28848
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Ciputra World",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.71896,
+     -7.29178
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Adityawarman",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.7302,
+     -7.29325
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Joyoboyo",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.73742,
+     -7.29843
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "RS Darmo",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.73926,
+     -7.28874
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Dr Soetomo",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.74063,
+     -7.28136
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Keputran",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.74357,
+     -7.27393
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Gubeng",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.75137,
+     -7.26632
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Biliton",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.7502,
+     -7.27724
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "Manyar",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.76231,
+     -7.27929
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "RSUD Haji",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.77644,
+     -7.28046
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "line": "URTS",
+    "name": "ITS",
+    "fixed": false
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     112.79078,
+     -7.27945
+    ]
+   }
+  }
+ ]
+}
