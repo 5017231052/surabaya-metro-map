@@ -2,153 +2,246 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Surabaya metro map</title>
-<meta name="description" content="An editable street map of Surabaya, Indonesia, with a commuter line (SRRL) and an assumed west-east metro (URTS). Drag stops, draw lines, see residents nearby and spacing, then export GeoJSON. The base map draws every mapped street, existing railway tracks and rivers. Sections can be elevated or underground, with a rough cost. Layers show population, walkability, bus gaps, current bus routes with live links, and planned BRT. Also called a fantasy metro planner.">
+<title>SUBCon - Connecting People</title>
+<meta name="description" content="SUBCon is a personal idea of what a good Surabaya could look like: a fantasy metro map of Surabaya, Indonesia, with KRL on today's railway, new MRT and LRT lines, and covered bridges and underground passages to malls, schools, campuses, hospitals and offices. Click any station, line or building. Also shows current bus routes, planned BRT, population and walkability.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800;900&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.css">
 <style>
-:root{--ink:#14181d;--line:#0057b8;--on:#fff}
+:root{--ink:#14181d;--line:#0067c0;--on:#fff;--soft:#eceff2;--up:0 1px 2px #14181d2e,0 6px 20px #14181d33}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:#fff;color:var(--ink);color-scheme:light;font:16px/1.4 Overpass,"Trebuchet MS",sans-serif;overflow:hidden}
-button,input,textarea{font:inherit;color:inherit}
-button{min-height:44px;cursor:pointer;border-radius:6px}
+body{margin:0;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);background:#fff;color:var(--ink);color-scheme:light;font:16px/1.4 Overpass,"Trebuchet MS",sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;min-height:44px;cursor:pointer;border-radius:8px}
 :focus-visible{outline:3px solid #ffb000;outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* one badge shape per system: square KRL, circle MRT, diamond LRT */
+.badge{position:relative;z-index:0;display:inline-grid;place-items:center;flex:none;width:30px;height:30px;font:800 14px/1 Overpass,sans-serif;padding-top:2px;color:var(--t);--r:5px}
+.badge::before{content:"";position:absolute;z-index:-1;inset:0;background:var(--c);border-radius:var(--r)}
+.badge.MRT{--r:50%}
+.badge.LRT::before{inset:3px;transform:rotate(45deg);border-radius:4px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-header{display:flex;align-items:center;gap:4px 20px;padding:8px 16px;flex-wrap:wrap}
-h1{font-size:22px;line-height:1.1;font-weight:800;margin:0}
-#tools{display:flex;gap:6px;overflow-x:auto;padding:3px}
-#tools button{flex:none;border:0;background:#e9ecef;padding:4px 14px 2px;font-weight:700}
-#tools button:hover{background:#d9dee3}
-#tools button[aria-pressed=true]{background:var(--ink);color:#fff}
-#tools select{flex:none;min-height:44px;font:700 16px Overpass,sans-serif;border:2px solid var(--ink);border-radius:6px;background:#fff;color:var(--ink);padding:2px 8px 0}
-#tools button:disabled{opacity:.4;cursor:default}
-</style>
-<header>
-  <h1>Surabaya metro map</h1>
-  <div id="tools" role="toolbar" aria-label="Map tools">
-    <button id="metro" aria-pressed="false">Metro view</button>
-    <select id="layer" aria-label="Map layer">
-      <option value="">No layer</option><option value="people">People per km²</option><option value="walk">Hard to walk</option><option value="bus">Far from a bus stop</option><option value="build">Elevated or underground</option><option value="rail">Buildings near the tracks</option>
-    </select>
-    <button id="lines" aria-pressed="false">Buses, BRT, ideas</button>
-    <button id="info">Guide</button>
-    <button id="add" aria-pressed="false">Add stop</button>
-    <button id="draw" aria-pressed="false">New line</button>
-    <button id="bend" aria-pressed="false">Bend line</button>
-    <button id="walk" aria-pressed="true">800 m circles</button>
-    <button id="undo">Undo</button>
-    <button id="export">Export</button>
-    <button id="import">Import</button>
-    <button id="reset">Reset</button>
-  </div>
-</header>
-
-<style>
-main{position:relative}
-#map{position:absolute;inset:0;background:#c3dbe6;font:inherit}
-.leaflet-names-pane canvas{position:absolute;transition:opacity .15s}.leaflet-zoom-anim .leaflet-names-pane canvas{opacity:0}
-#say{position:absolute;z-index:900;top:10px;left:54px;right:12px;margin:0 auto;width:fit-content;max-width:520px;background:var(--ink);color:#fff;padding:8px 14px 6px;border-radius:6px;font-size:15px}
+main{position:relative;overflow:hidden}
+#map,#plan{position:absolute;inset:0;font:inherit}
+#map{background:#c3dbe6;z-index:0}
+#plan{z-index:500;background:#fbfaf6}
+.leaflet-names-pane canvas,canvas.trains{position:absolute;pointer-events:none;transition:opacity .15s}
+.leaflet-zoom-anim .leaflet-names-pane canvas,.leaflet-zoom-anim canvas.trains{opacity:0}
+.leaflet-container .leaflet-control-attribution{font-size:13px}
+.leaflet-top.leaflet-right{top:62px}
+main .leaflet-bar{border:0;box-shadow:var(--up);border-radius:10px;overflow:hidden}
+main .leaflet-bar a{width:44px;height:40px;line-height:42px;color:var(--ink)}
+.float{position:absolute;z-index:900;background:#fff;border-radius:14px;box-shadow:var(--up)}
+#bar{left:12px;top:12px;display:flex;align-items:center;gap:4px;padding:4px 18px 4px 4px;animation:drop .5s .1s both cubic-bezier(.2,.9,.3,1)}
+@keyframes drop{from{opacity:0;transform:translateY(-24px)}}
+#menu{width:48px;height:48px;display:grid;place-content:center;gap:5px}
+#menu:hover,#layers:hover{background:var(--soft)}
+#menu i{width:22px;height:3px;border-radius:2px;background:var(--ink);transition:transform .25s,width .25s}
+#menu i:nth-child(2){width:15px}#menu:hover i:nth-child(2){width:22px}
+.open-menu #menu i{width:22px}.open-menu #menu i:nth-child(1){transform:translateY(8px) rotate(45deg)}.open-menu #menu i:nth-child(2){transform:scaleX(0)}.open-menu #menu i:nth-child(3){transform:translateY(-8px) rotate(-45deg)}
+.mark{width:38px;height:38px;flex:none;margin-right:6px}
+h1{margin:0;font-size:22px;line-height:1;font-weight:900;padding-top:4px}
+h1 small{display:block;font-size:13px;font-weight:400;margin-top:1px;white-space:nowrap}
+#view{right:146px;top:12px;display:grid;grid-template-columns:1fr 1fr;padding:4px}
+#view::before{content:"";position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--ink);transition:transform .3s cubic-bezier(.3,1.2,.4,1)}
+.showing-plan #view::before{transform:translateX(100%)}
+#view button{position:relative;min-height:48px;padding:3px 18px 0;font-weight:700;white-space:nowrap;transition:color .2s}
+#view button[aria-pressed=true]{color:#fff}
+#layers{right:12px;top:12px;min-height:48px;padding:3px 18px 0 14px;display:flex;align-items:center;gap:8px;font-weight:700;border-radius:28px}
+#layers svg{margin-top:-3px}
+#card{right:12px;top:70px;width:min(330px,calc(100% - 24px));max-height:calc(100% - 84px);overflow:auto;padding:14px 16px;transform-origin:100% 0;transition:transform .22s cubic-bezier(.2,.9,.3,1),opacity .18s,visibility .22s}
+#card.shut{transform:scale(.86) translateY(-10px);opacity:0;visibility:hidden}
+#card h2{font-size:17px;margin:0 0 4px}#card h2:not(:first-child){margin-top:14px}
+#card label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+#card input{accent-color:var(--ink);width:20px;height:20px;margin:0;flex:none}
+#card input[role=switch]{appearance:none;width:42px;height:24px;border-radius:12px;background:#aeb6bd;position:relative;transition:background .2s;order:2;margin-left:auto;cursor:pointer}
+#card input[role=switch]::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+#card input[role=switch]:checked{background:var(--ink)}#card input[role=switch]:checked::after{transform:translateX(18px)}
+.showing-plan .geo{display:none}
+#say{z-index:900;top:74px;left:50%;transform:translateX(-50%);margin:0;background:var(--ink);color:#fff;padding:8px 14px 6px;font-size:15px;width:max-content;max-width:calc(100% - 24px)}
 #say:empty{display:none}
+#key{left:12px;bottom:12px;padding:8px 12px 6px;font-size:14px;line-height:1.3;max-width:min(300px,70%)}
+#key:empty{display:none}
+#key b{display:block;margin-bottom:2px}
+#key span{display:flex;align-items:center;gap:8px}
+#key i{flex:none;width:22px;height:12px;border-radius:2px}
+#key i.l{height:0;border-top:4px solid}
 .stop{display:grid;place-items:center}
-.stop i{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--c)}
-.stop.fixed i{border-radius:3px;width:16px;height:16px;border-width:4px}
-.stop.change i{width:26px;height:26px;border:4px solid var(--ink);box-shadow:0 0 0 2px #fff}
-#plan{position:absolute;inset:0;z-index:950;background:#fbfaf6;font:inherit}
-.stop.reopen i,.stop.first i{background:#ffd23f}
-main #lineKey{z-index:960;font-size:16px;font-weight:700}
-.showing-plan #tools>:not(#metro,#info),.showing-plan #panel,.showing-plan #key,body:not(.showing-plan) #lineKey{display:none}
-.sign{position:relative;white-space:nowrap;font:700 15px/1 Overpass,sans-serif;color:var(--ink)}
-.sign span{position:absolute;left:0;top:0;transform-origin:0 50%;margin-top:-8px;padding-top:2px}
-.sign .big{font-size:18px}
+.stop i{width:18px;height:18px;border-radius:50%;background:#fff;border:5px solid var(--c);transition:transform .15s}
+.stop:hover i{transform:scale(1.25)}
+.stop.KRL i{border-radius:4px;width:17px;height:17px}
+.stop.LRT i{border-radius:3px;width:16px;height:16px;transform:rotate(45deg)}.stop.LRT:hover i{transform:rotate(45deg) scale(1.25)}
+.stop.reopen i,.stop.first i{background:var(--ink);box-shadow:0 0 0 2px #fff}
+.stop.change i{width:27px;height:27px;border:4px solid var(--ink);border-radius:50%;background:#fff;box-shadow:0 0 0 2px #fff;transform:none}
+.stop.dim{opacity:.25}
+.stop.ping::after{content:"";position:absolute;inset:4px;border-radius:50%;border:4px solid var(--c);animation:ping 1.1s 2 both}
+@keyframes ping{to{transform:scale(2.6);opacity:0}}
 .leaflet-tooltip.nm{background:none;border:0;box-shadow:none;padding:0;font:700 14px/1.1 Overpass,sans-serif;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff,0 0 4px #fff}
+.leaflet-tooltip.nm.bld{font-weight:400;font-size:13px;color:#3d3128}
 .leaflet-tooltip.nm::before{display:none}
 .zoomed-out .nm{display:none}
 .zoomed-out .stop.change i{width:20px;height:20px}
-#key,#lineKey{position:absolute;z-index:900;left:10px;bottom:10px;background:#fff;border-radius:6px;padding:8px 10px 6px;font-size:14px;line-height:1.3;max-width:min(300px,70%);box-shadow:0 1px 4px #0005}
-#key:empty{display:none}
-#key b{display:block;margin-bottom:2px}
-#key span,#lineKey span{display:flex;align-items:center;gap:8px}
-#key i,#lineKey i{flex:none;width:22px;height:12px;border-radius:2px}
-#key i.l,#lineKey i.l{height:0;border-top:4px solid}
-@media(max-width:600px){
-  #map:has(.leaflet-popup)+#key{display:none}
-  #key{right:10px;max-width:none;bottom:26px;padding:6px 8px 4px;font-size:13px;line-height:1.2}
-  #key .ramp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
-  #key .ramp span{display:block}#key .ramp i{display:block;width:auto;margin-bottom:2px}
-}
-.pop{display:grid;gap:8px;width:210px;font:16px/1.3 Overpass,sans-serif}
-.pop input{width:100%;min-height:44px;font-size:16px;padding:4px 10px;border:2px solid #aab2ba;border-radius:6px}
-.pop select{width:100%;min-height:44px;font-size:16px;padding:4px 8px;border:2px solid #aab2ba;border-radius:6px;background:#fff;color:inherit}
-.pop label{display:grid;gap:4px}
-.pop a,dialog a{color:#00527a;font-weight:700}
-.pop a{display:block;padding:6px 0}
+.sign{position:relative;white-space:nowrap;font:700 15px/1 Overpass,sans-serif;color:var(--ink)}
+.sign span{position:absolute;left:0;top:0;transform-origin:0 50%;margin-top:-8px;padding-top:2px}
+.sign .big{font-size:18px}
+.leaflet-popup-content-wrapper{border-radius:14px}
+.pop{display:grid;gap:8px;width:250px;font:16px/1.3 Overpass,sans-serif}
+.pop b{font-size:19px;line-height:1.1}
+.pop a,#drawer a{color:#00527a;font-weight:700}
+.pop>a{display:block;padding:6px 0}
 .pop span a{display:inline-block;padding:4px 2px}
-.pop button{border:0;background:#f7dcdc;color:#8c0d1f;font-weight:700}
-.leaflet-container .leaflet-control-attribution{font-size:13px}
+.pop .tags{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:15px}
+.pop .tags>span{display:flex;align-items:center;gap:6px}
+.pop .badge{width:26px;height:26px;font-size:12px}
+.pop ul{list-style:none;margin:0;padding:0}
+.pop li{border-top:1px solid #dde2e6;padding:7px 0 5px;line-height:1.2}
+.pop li small{display:block;font-size:14px;color:#4c555e}
+@media(max-width:900px){#view{left:12px;right:auto;top:78px}#say{top:140px}.leaflet-top.leaflet-right{top:66px}}
+@media(max-width:600px){
+  .leaflet-control-zoom{display:none}
+  #bar{padding-right:12px}.mark{width:32px;height:32px;margin-right:4px}h1{font-size:19px}#view button{min-height:44px;padding:3px 13px 0;font-size:15px}
+  #key{font-size:13px;padding:6px 8px 4px;bottom:26px;max-width:calc(100% - 24px)}
+  #map:has(.leaflet-popup)~#key,#plan:not([hidden]):has(.leaflet-popup)~#key{display:none}
+  .stop i{width:15px;height:15px;border-width:4px}.stop.KRL i,.stop.LRT i{width:14px;height:14px}
+}
 </style>
 <main>
   <div id="map"></div>
   <div id="plan" hidden></div>
-  <div id="lineKey"></div>
-  <div id="key"></div>
-  <p id="say" role="status">Loading the network</p>
+  <div id="bar" class="float">
+    <button id="menu" aria-label="Menu" aria-expanded="false" aria-controls="drawer"><i></i><i></i><i></i></button>
+    <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 11h12l6 9h16" fill="none" stroke="#d6202f" stroke-width="5"/><path d="M3 29h12l6-9" fill="none" stroke="#0067c0" stroke-width="5"/><path d="M21 20l6-9h10" fill="none" stroke="#f07d00" stroke-width="5"/><circle cx="21" cy="20" r="6.5" fill="#fff" stroke="#14181d" stroke-width="4"/></svg>
+    <h1>SUBCon<small>Connecting People</small></h1>
+  </div>
+  <div id="view" class="float" role="group" aria-label="Kind of map"><button id="street" aria-pressed="true">Street map</button><button id="metro" aria-pressed="false">Metro map</button></div>
+  <button id="layers" class="float" aria-expanded="false" aria-controls="card"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>Layers</button>
+  <div id="card" class="float shut">
+    <h2>Show on the map</h2>
+    <label>Moving trains<input type="checkbox" role="switch" id="trains" checked></label>
+    <label class="geo">Bridges and passages<input type="checkbox" role="switch" id="doors" checked></label>
+    <label class="geo">Buses and planned BRT<input type="checkbox" role="switch" id="buses"></label>
+    <label class="geo">800 m around each stop<input type="checkbox" role="switch" id="walk"></label>
+    <div class="geo" role="radiogroup" aria-labelledby="ct"><h2 id="ct" style="margin-top:14px">Colour the city by</h2>
+      <label><input type="radio" name="layer" value="" checked>Nothing</label>
+      <label><input type="radio" name="layer" value="people">People per km²</label>
+      <label><input type="radio" name="layer" value="walk">Hard to walk</label>
+      <label><input type="radio" name="layer" value="bus">Far from a bus stop</label>
+      <label><input type="radio" name="layer" value="rail">Buildings near the tracks</label></div>
+  </div>
+  <div id="key" class="float"></div>
+  <p id="say" class="float" role="status">Loading the network</p>
 </main>
 
 <style>
-#panel{background:var(--line);color:var(--on);padding:10px 0 12px}
-#tabs{display:flex;gap:6px;overflow-x:auto;padding:3px 16px}
-#tabs button{flex:none;border:2px solid var(--on);background:none;color:var(--on);padding:3px 14px 0;font-weight:700}
-#tabs button[aria-pressed=true]{background:var(--on);color:var(--line)}
-#sum{margin:8px 16px 0;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline}
-#sum b{font-size:20px}
-#sum span{font-size:15px}
-#sum button{border:0;background:none;color:inherit;text-decoration:underline;padding:0;font-size:15px}
+#dock{position:relative;z-index:10;background:#fff;box-shadow:0 -4px 18px #14181d26;padding:8px 0 10px}
+#pick{display:flex;align-items:center;gap:6px;padding:0 8px 0 0}
+#ride{display:flex;flex:1;align-items:center;overflow-x:auto;padding:3px 6px 3px 16px;scrollbar-width:none}
+#sys{display:flex;flex:none;background:var(--soft);border-radius:10px;margin-right:8px}
+#sys button{padding:3px 13px 0;font-weight:700;border-radius:10px}
+#sys button[aria-pressed=true]{background:var(--ink);color:#fff}
+#tabs{display:flex;gap:4px;flex:none}
+#tabs button{display:flex;flex:none;align-items:center;gap:7px;padding:0 10px 0 7px;font-weight:700;white-space:nowrap;border:2px solid transparent;transition:border-color .2s,background .2s}
+#tabs button:hover{background:var(--soft)}
+#tabs button[aria-pressed=true]{border-color:var(--ink)}
+#tabs button span{padding-top:3px}
+#fold{flex:none;width:44px;display:grid;place-items:center}
+#fold:hover{background:var(--soft)}
+#fold svg{transition:transform .25s}.folded #fold svg{transform:rotate(180deg)}
+#more{display:grid;grid-template-rows:1fr;transition:grid-template-rows .28s ease}
+#more>div{overflow:hidden}
+.folded #more{grid-template-rows:0fr}
+#sum{margin:8px 16px 0;display:flex;flex-wrap:wrap;gap:0 14px;align-items:baseline;font-size:15px}
+#sum b{font-size:20px;font-weight:800}
 #strip{list-style:none;display:flex;margin:0;padding:26px 16px 0;overflow-x:auto}
-#strip li{flex:1 0 108px;position:relative}
-#strip li:not(:last-child)::before{content:"";position:absolute;left:10px;right:-10px;top:7px;height:6px;background:var(--on)}
+#strip li{flex:1 0 116px;position:relative;animation:rise .4s calc(var(--n)*28ms) both}
+@keyframes rise{from{opacity:0;transform:translateX(18px)}}
+#strip li:not(:last-child)::before{content:"";position:absolute;left:10px;right:-10px;top:6px;height:8px;background:var(--line)}
+#strip li.under:not(:last-child)::after{content:"";position:absolute;left:24px;right:0;top:9px;height:2px;background:repeating-linear-gradient(90deg,#fff 0 8px,transparent 8px 15px)}
 #strip em{position:absolute;left:24px;top:-19px;font-style:normal;font-size:14px;white-space:nowrap}
-#strip em.near,#strip em.far{background:#fff;color:#8c0d1f;font-weight:700;border-radius:4px;padding:1px 6px 0;top:-21px}
-#strip button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;position:relative;border:0;background:none;color:inherit;text-align:left;padding:36px 8px 0 0;font-weight:700;font-size:15px;line-height:1.15;width:100%;min-height:72px}
-#strip button::before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--line);border:5px solid var(--on)}
+#strip button{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;position:relative;z-index:1;text-align:left;padding:28px 8px 0 0;font-weight:700;font-size:15px;line-height:1.15;width:100%;min-height:72px}
+#strip button::before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:#fff;border:5px solid var(--line);transition:transform .15s}
+#strip button:hover::before{transform:scale(1.25)}
+#strip button.change::before{border-color:var(--ink)}
 #strip small{display:block;font-weight:400;font-size:13px;margin-top:2px}
-@media(max-width:600px){
-  main #lineKey{font-size:13px;padding:6px 8px 4px} main #lineKey i{width:16px}
-  h1{font-size:18px} header{padding:4px 12px} #panel{padding:4px 0 8px} #sum{margin-top:4px} #sum .note{display:none} #strip{padding-top:24px}
-  .stop i{width:15px;height:15px;border-width:4px}
-}
-dialog{border:0;border-radius:10px;padding:18px;width:min(560px,calc(100vw - 32px));color:var(--ink);background:#fff}
-dialog::backdrop{background:#0008}
-dialog h2{margin:0 0 6px;font-size:20px}
-dialog p{margin:0 0 10px}
-textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;border:2px solid #aab2ba;border-radius:6px;padding:8px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.row button,.row a{border:0;background:var(--ink);color:#fff;padding:12px 16px 8px;font-weight:700;border-radius:6px;text-decoration:none;line-height:1.4}
-.row button[value]{background:#e9ecef;color:var(--ink)}
-#guide{max-height:calc(100dvh - 32px);width:min(760px,calc(100vw - 32px));overflow:auto}
-#guide h3{margin:16px 0 4px;font-size:17px}
-#guide ul{margin:0 0 10px;padding-left:20px}
-#guide .scroll{overflow-x:auto}
-#guide td a{display:inline-block;padding:4px 8px 4px 0}
-#guide table{border-collapse:collapse;width:100%;font-size:15px}
-#guide th,#guide td{text-align:left;padding:8px 10px 6px 0;border-bottom:1px solid #d9dee3;vertical-align:top}
+@media(max-width:600px){#ride{padding:3px 4px 3px 10px}#sum{margin:4px 12px 0;font-size:14px;gap:0 10px}#sum b{font-size:18px}#sum .note{display:none}#strip{padding:24px 12px 0}#dock{padding:4px 0 6px}#sys button{padding:3px 10px 0;font-size:15px}}
+
+#drawer{position:fixed;inset:0 auto 0 0;height:100dvh;max-height:none;width:min(560px,100vw);max-width:none;margin:0;border:0;padding:0;background:#fff;color:var(--ink);box-shadow:var(--up);overflow:auto;transition:transform .3s cubic-bezier(.2,.9,.3,1),overlay .3s allow-discrete,display .3s allow-discrete;transform:translateX(-102%)}
+#drawer[open]{transform:none}
+@starting-style{#drawer[open]{transform:translateX(-102%)}}
+dialog::backdrop{background:#14181d80;transition:opacity .3s}
+#drawer header{position:sticky;top:0;z-index:2;background:#fff;display:flex;align-items:center;padding:10px 12px 8px 20px;gap:10px;border-bottom:1px solid #dde2e6}
+#drawer header b{font-size:22px;font-weight:900;padding-top:4px}
+#drawer header button{margin-left:auto;width:48px;height:48px;display:grid;place-items:center}
+#drawer header button:hover{background:var(--soft)}
+#drawer details{border-bottom:1px solid #dde2e6;padding:0 20px}
+#drawer summary{list-style:none;cursor:pointer;min-height:56px;display:flex;align-items:center;gap:14px;font-size:18px;font-weight:800;padding-top:3px}
+#drawer summary::-webkit-details-marker{display:none}
+#drawer summary svg:first-child{margin-top:-3px}
+#drawer summary::after{content:"";margin-left:auto;width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s;margin-top:-6px}
+#drawer details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#drawer h3{margin:18px 0 4px;font-size:17px}
+#drawer h3:first-of-type{margin-top:4px}
+#drawer p{margin:0 0 10px;max-width:62ch}
+#drawer ul{margin:0 0 12px;padding-left:20px}
+#drawer li{margin-bottom:4px}
+.scroll{overflow-x:auto;margin-bottom:12px}
+#drawer td a{display:inline-block;padding:4px 8px 4px 0}
+#drawer table{border-collapse:collapse;width:100%;font-size:15px}
+#drawer th,#drawer td{text-align:left;padding:8px 10px 6px 0;border-bottom:1px solid #dde2e6;vertical-align:top}
+.rows button{display:flex;width:100%;gap:12px;align-items:center;text-align:left;padding:8px 6px;line-height:1.25}
+.rows button:hover{background:var(--soft)}
+.rows small{display:block;font-size:14px;color:#4c555e}
+
+#intro{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:var(--ink);color:#fff;overflow:auto;transition:opacity .35s,overlay .35s allow-discrete,display .35s allow-discrete;opacity:0}
+#intro[open]{opacity:1;display:grid;align-items:end}
+#intro svg.art{position:absolute;inset:0;width:100%;height:100%}
+#intro .art path{fill:none;stroke-width:16;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:run 1.5s cubic-bezier(.5,0,.2,1) forwards}
+#intro .art circle{fill:#fff;stroke:var(--ink);stroke-width:9;transform-box:fill-box;transform-origin:center;animation:pop .4s 1.35s both cubic-bezier(.3,1.6,.5,1)}
+@keyframes run{to{stroke-dashoffset:0}}@keyframes pop{from{transform:scale(0)}}
+#intro div{position:relative;padding:0 clamp(22px,6vw,88px) clamp(28px,7vh,80px);max-width:820px;margin-top:38vh;animation:rise2 .7s .5s both}
+@keyframes rise2{from{opacity:0;transform:translateY(26px)}}
+#intro h2{margin:0;font-size:clamp(60px,14vw,148px);line-height:.85;font-weight:900;letter-spacing:-.035em}
+#intro h2+p{font-size:clamp(22px,3.4vw,34px);font-weight:700;margin:6px 0 18px}
+#intro p{font-size:18px;line-height:1.45;margin:0 0 12px;max-width:58ch}
+#intro button{background:#fff;color:var(--ink);font-weight:800;padding:5px 24px 0;min-height:52px;margin:10px 10px 0 0;font-size:18px}
+#intro button+button{background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+@media (prefers-reduced-motion:reduce){#intro .art path{stroke-dashoffset:0}}
 </style>
-<section id="panel" aria-label="Selected line">
-  <div id="tabs"></div>
-  <p id="sum"></p>
-  <ol id="strip"></ol>
+<section id="dock" aria-label="Lines and stations">
+  <div id="pick"><div id="ride">
+    <div id="sys" role="group" aria-label="System"><button aria-pressed="true">All</button><button aria-pressed="false">KRL</button><button aria-pressed="false">MRT</button><button aria-pressed="false">LRT</button></div>
+    <div id="tabs" role="group" aria-label="Line"></div></div>
+    <button id="fold" aria-expanded="true" aria-controls="more" aria-label="Station list"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+  </div>
+  <div id="more"><div><p id="sum"></p><ol id="strip"></ol></div></div>
 </section>
 
-<dialog id="guide" aria-labelledby="gt">
-  <form method="dialog">
-    <h2 id="gt" tabindex="-1" autofocus style="outline:0">Guide to the map</h2>
-    <h3>Buses and BRT in Surabaya</h3>
+<dialog id="drawer" aria-label="Menu">
+  <header><svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 11h12l6 9h16" fill="none" stroke="#d6202f" stroke-width="5"/><path d="M3 29h12l6-9" fill="none" stroke="#0067c0" stroke-width="5"/><path d="M21 20l6-9h10" fill="none" stroke="#f07d00" stroke-width="5"/><circle cx="21" cy="20" r="6.5" fill="#fff" stroke="#14181d" stroke-width="4"/></svg><b>SUBCon</b><button id="shut" aria-label="Close the menu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+  <details name="m" open><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>Why this map exists</summary>
+    <p>SUBCon is a personal picture of what a good Surabaya could be. In that city you change trains without crossing a road, and you walk under cover from the platform to school, work, the market or the hospital.</p>
+    <p>SUB is Surabaya's airport code, and Con is short for connection.</p>
+    <p><b>It is only an idea.</b> No government office, operator or developer is behind it, and nobody has agreed to build it. Some lines start from real plans, and each line says so.</p>
+    <p><button id="again" style="text-decoration:underline;font-weight:700">Show the opening again</button></p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h5l6-12h5"/><circle cx="4" cy="18" r="1.500"/><circle cx="20" cy="6" r="1.500"/></svg>Lines and systems</summary>
+    <div id="linelist" class="rows"></div>
+    <p id="price"></p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17c0-5 3-8 7-8s7 3 7 8M9 17v-7M15 17v-7"/></svg>Bridges and passages</summary>
+    <p>Stations close to a mall, market, school, campus, hospital, office or government building get their own way in. Underground stations get a passage. Stations at street level or above get a covered bridge.</p>
+    <h3>Between systems</h3>
+    <ul id="changes"></ul>
+    <h3>To important buildings</h3>
+    <p id="reach"></p>
+    <div id="doorlist" class="rows"></div>
+    <p><small>These are ideas. No building owner has been asked. The routes follow mapped streets where that is not a long detour, and the lengths are estimates.</small></p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="13" rx="3"/><path d="M4 11h16M7 20v-3M17 20v-3"/></svg>Buses and BRT</summary>
     <p>Surabaya has city buses but no true BRT yet. Today's buses share the road with other traffic. The BRT below is a plan, checked in December 2026.</p>
     <h3>Planned BRT Surabaya Raya</h3>
     <ul>
@@ -163,17 +256,20 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
     <h3>Services running now</h3>
     <p>City fares are Rp5,000, or Rp2,500 for students. Routes and hours are from Klacak, a live tracker made by DoubleA4, as of December 2026. <b>Live</b> shows where the buses are now. Google Maps may not list every route.</p>
     <div class="scroll"><table><thead><tr><th>Route</th><th>Between</th><th>Hours</th><th>Check</th></tr></thead><tbody id="routes"></tbody></table></div>
-    <h3>Using every railway track</h3>
-    <p>On this map every running line in the city has at least one stop. The five services on existing track are an idea, not an official plan. Phase 2 of the SRRL plan covers the lines to Lamongan, Gresik and Mojokerto.</p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/></svg>Today's railway</summary>
+    <p>Every running railway in the city has at least one KRL stop here. Trains on some of these tracks carry only freight or run empty to the depot today. Phase 2 of the official SRRL plan covers the lines to Lamongan, Gresik and Mojokerto.</p>
     <ul>
       <li><b>Reopen first:</b> Ngagel, Margorejo and Jemursari. They closed in February 2021, and none of them sits too close to its neighbours.</li>
       <li><b>Leave closed for now:</b> Kertomenanggal. It is only 1.3 km from both Jemursari and Waru, in an area with about 9,000 people per km².</li>
-      <li><b>Open to passengers:</b> Sidotopo, Benteng, Mesigit and Kalimas. The tracks are used by freight and depot trains today, so passenger trains need free slots, platforms and safe crossings.</li>
-      <li><b>Strongest case:</b> the North-east line. Up to 39,000 people per km² live beside it, and many are more than 800 m from a bus.</li>
-      <li><b>Weakest case:</b> Romokalisari on the Gresik branch, with about 1,800 residents in walking distance. It is there so the track has its own stop.</li>
+      <li><b>Open to passengers:</b> Sidotopo, Benteng and Mesigit. They need free slots between freight trains, platforms and safe crossings.</li>
+      <li><b>The harbour loop:</b> about 0.9 km of new elevated track joins Benteng and Kalimas along Jalan Jakarta and over the Kali Mas river. The new Kalimas stop is 270 m south of the old one, so the freight yard stays as it is. About 29 mapped buildings stand under or right beside the new track.</li>
+      <li><b>Strongest case:</b> the Harbour Line from Gubeng to Benteng. Up to 39,000 people per km² live beside it, and many are more than 800 m from a bus.</li>
+      <li><b>Weakest case:</b> Romokalisari on the Gresik Line, with about 1,800 residents in walking distance.</li>
     </ul>
-    <h3>Buildings close to the tracks</h3>
-    <p>Choose the layer <b>Buildings near the tracks</b>. It shows about 2,300 buildings up to 6 m from a running track and 3,800 more up to 15 m, with roughly 22,000 residents in all. Indonesian rules keep at least 6 m beside the track bed for the railway and a further 9 m under control. The distances here start at the centre of the mapped track, so the legal strips reach further out.</p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V9l6-4v16M10 21h10V11l-10-3M14 14h2M14 17h2"/></svg>Homes beside the tracks</summary>
+    <p>Open <b>Layers</b> and choose <b>Buildings near the tracks</b>. It shows about 2,300 buildings up to 6 m from a running track and 3,800 more up to 15 m, with roughly 22,000 residents in all. Indonesian rules keep at least 6 m beside the track bed for the railway and a further 9 m under control. The distances here start at the centre of the mapped track, so the legal strips reach further out.</p>
     <div class="scroll"><table><thead><tr><th>Neighbourhood</th><th>Up to 6 m</th><th>6 to 15 m</th><th>Residents, estimate</th></tr></thead><tbody><tr><td>Jepara</td><td>226</td><td>115</td><td>1,200</td></tr><tr><td>Tambakrejo</td><td>199</td><td>229</td><td>1,600</td></tr><tr><td>Kapasari</td><td>168</td><td>176</td><td>1,100</td></tr><tr><td>Perak Timur</td><td>167</td><td>163</td><td>1,500</td></tr><tr><td>Ngagel</td><td>164</td><td>176</td><td>900</td></tr><tr><td>Kemayoran</td><td>137</td><td>93</td><td>900</td></tr><tr><td>Krembangan Selatan</td><td>131</td><td>127</td><td>700</td></tr><tr><td>Kapasan</td><td>113</td><td>97</td><td>900</td></tr><tr><td>Asemrowo</td><td>107</td><td>298</td><td>1,100</td></tr><tr><td>Sidotopo</td><td>105</td><td>129</td><td>1,600</td></tr></tbody></table></div>
     <p>Suggestions for the people who live there:</p>
     <ul>
@@ -181,36 +277,36 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
       <li><b>Up to 6 m, move with a new home ready.</b> Offer a flat or house in the same district, close to school, work and a station. Pay for the building and the move before anyone leaves.</li>
       <li><b>6 to 15 m, check each building.</b> Keep the ones that are safe and lawful, add a fence, noise walls and safe crossings, and stop new building. Move only those the double track or a station needs.</li>
       <li><b>Build homes at the stations.</b> Put low-rent flats on railway land near Sidotopo, Pasar Turi and Ngagel, with first choice for the families who move.</li>
-      <li><b>Start where trains return first.</b> Ngagel and Pacar Keling on the SRRL, then the North-east line.</li>
+      <li><b>Start where trains return first.</b> Ngagel and Pacar Keling on the Red Line, then the Harbour Line.</li>
     </ul>
     <p><small>The outlines come partly from aerial images. They do not show who owns a building, whether it is legal or whether anyone lives in it. Resident numbers share out a population grid by floor area. Check on site before any decision.</small></p>
+  </details>
+  <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM9 12h6M9 16h6"/></svg>Sources</summary>
+    <p><b>Lines:</b> <a href="https://www.suarasurabaya.net/kelanakota/2026/proyek-lrt-penghubung-surabaya-barat-timur-masuk-tahap-fs-telan-anggaran-rp518-triliun/" target="_blank" rel="noopener">Suara Surabaya on the west to east LRT</a> and <a href="https://koran-jakarta.com/2025-08-14/dishub-jatim-siapkan-integrasi-kereta-listrik-surabaya-sidoarjo-dengan-ka-bandara-juanda" target="_blank" rel="noopener">Koran Jakarta on the Waru to Terminal 1 airport line</a>.</p>
+    <p><b>Buildings and streets:</b> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> and <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a>.</p>
     <p><small>Railway sources: <a href="https://jdih.kemenkeu.go.id/api/download/fulltext/2009/56TAHUN2009PP.htm" target="_blank" rel="noopener">PP 56/2009 on railways</a>, <a href="https://www.kompas.id/baca/english/2023/12/14/en-revitalisasi-lima-stasiun-untuk-surabaya-regional-railway-line" target="_blank" rel="noopener">Kompas on the SRRL phases</a>, <a href="https://en.wikipedia.org/wiki/Ngagel_railway_station" target="_blank" rel="noopener">Wikipedia on the closed halts</a>, <a href="https://documents1.worldbank.org/curated/en/294331530217033360/ESF-Guidance-Note-5-Land-Acquisition-Restrictions-on-Land-Use-and-Involuntary-Resettlement-English.pdf" target="_blank" rel="noopener">World Bank guidance on resettlement</a> and <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> for the buildings.</small></p>
     <p><small>Bus sources: <a href="https://klacak.id/" target="_blank" rel="noopener">Klacak</a>, <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Wikipedia on Trans Jatim</a>.</small></p>
-    <div class="row"><button value="close">Close</button></div>
-  </form>
+  </details>
 </dialog>
-<dialog id="out">
-  <form method="dialog">
-    <h2>Export the network</h2>
-    <p>Save this as <b>network.geojson</b> in your repository, replacing the old file. QGIS opens it too.</p>
-    <textarea id="json" readonly aria-label="GeoJSON"></textarea>
-    <div class="row"><button type="button" id="copy">Copy</button><a id="save" download="network.geojson" hidden>Download</a><button value="close">Close</button></div>
-  </form>
+
+<dialog id="intro" aria-labelledby="it">
+  <svg class="art" viewBox="0 0 1200 700" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
+    <path pathLength="1" stroke="#d6202f" d="M-20 90H420L560 230H1220"/><path pathLength="1" stroke="#00924a" d="M-20 150H380L560 330H1220" style="animation-delay:.1s"/><path pathLength="1" stroke="#f2b100" d="M900 -20V130L760 270V720" style="animation-delay:.2s"/><path pathLength="1" stroke="#0067c0" d="M1220 90H980L740 330H-20" style="animation-delay:.3s"/><path pathLength="1" stroke="#6a2c91" d="M620 -20V120L700 200H1220" style="animation-delay:.4s"/>
+    <circle cx="800" cy="230" r="22"/><circle cx="740" cy="330" r="22"/>
+  </svg>
+  <div>
+    <h2 id="it">SUBCon</h2>
+    <p>Connecting People</p>
+    <p>One person's idea of a good Surabaya: trains that meet under one roof, and covered ways that lead straight to schools, markets, hospitals and work.</p>
+    <p>It is a dream on a map, not an official plan.</p>
+    <button id="go" autofocus>Open the map</button><button id="why">Read why</button>
+  </div>
 </dialog>
-<dialog id="sure">
-  <form method="dialog">
-    <h2>Reset to the base plan?</h2>
-    <p>This drops your edits in this browser. Undo brings them back until you close the page.</p>
-    <div class="row"><button type="button" id="yes">Reset</button><button value="close">Keep my edits</button></div>
-  </form>
-</dialog>
-<input id="file" type="file" accept=".geojson,.json,application/geo+json,application/json" hidden aria-label="Network file">
 
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@geoman-io/leaflet-geoman-free@2.20.9/dist/leaflet-geoman.min.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id), KEY='surabaya-metro-v1', WALK=800, TRANSFER=500, SHARE=20, SNAP=150
+const $=id=>document.getElementById(id), WALK=800
 // Google Maps links need no key and copy no Google data into this map
 const GMAP='https://www.google.com/maps/', enc=encodeURIComponent
 const gPlace=([x,y])=>GMAP+'@?api=1&map_action=map&zoom=17&layer=transit&center='+enc(y+','+x)
@@ -221,86 +317,46 @@ const RAMP=['#fbe3cf','#f3b98c','#e08a4f','#b9561f','#7d320c']      // one hue, 
 const LAYERS={
   people:{title:'People per km²',i:2,at:[5000,10000,20000,30000],names:['under 5k','5k to 10k','10k to 20k','20k to 30k','over 30k']},
   walk:{title:'Share of the 800 m circle you can really walk to',i:3,at:[45,40,30,20],names:['45% or more','40 to 45%','30 to 40%','20 to 30%','under 20%'],down:true},
-  build:{title:'Chance a section goes underground (rough estimate)',at:[10,20,30,40],names:['under 10%','10 to 20%','20 to 30%','30 to 40%','over 40%']},
   bus:{title:'Walk to the nearest stop on a current bus route',i:4,at:[400,800,1200,2000],names:['under 400 m','400 to 800 m','800 m to 1.2 km','1.2 to 2 km','over 2 km']}}
-const TRILLION={up:.86,under:4.36}                              // Rp per km: published URTS estimate, MRT Jakarta phase 2A
-const KINDS={bus:['#00687a',3,'','Current bus routes, one colour each'],brt:['#14181d',4,'10 7','Planned BRT, route still under study'],idea:['#6a2c91',5,'2 9','Ideas for the next line']}
-// Spacing rule by people per km² around the gap: [from density, shortest gap, longest gap]
-const RULE=[[18000,800,1300],[10000,1100,1800],[0,1600,2700]]
-const COLORS=['#007a53','#6a2c91','#8a4b00','#00687a','#a3195b']
-let net, plan, sel, mode='', walk=true, past=[], bending
-const map=L.map('map',{zoomControl:true,zoomSnap:.5,minZoom:10.5,maxZoom:19,maxBounds:[[-7.56,112.44],[-7.08,112.98]]}).setView([-7.29,112.735],12.5)
+const TRILLION={up:.86,under:4.36}                              // Rp per km: published west-east estimate, MRT Jakarta phase 2A
+const KINDS={bus:['#00687a',3,'','Current bus routes, one colour each'],brt:['#14181d',4,'10 7','Planned BRT, route still under study'],idea:['#6a2c91',5,'2 9','Older line ideas']}
+const KIND={reopen:'Closed in 2021, worth reopening',first:'No passenger trains here today',new:'New stop'}
+const CODE={RED:'R',GREEN:'G',BROWN:'BR',HARBOUR:'H',GRESIK:'GR',BLUE:'B',YELLOW:'Y',ORANGE:'O',SILVER:'S'}
+const ABOUT={KRL:'commuter trains on the railway that exists today',MRT:'new high-capacity metro',LRT:'new light rail'}
+const TYPE={mall:'Shopping',market:'Market',school:'School',campus:'Campus',hospital:'Health',government:'Government',office:'Offices',venue:'Public place',terminal:'Terminal'}
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches
+let net, sel='BLUE', system='All', planOn=false
+const map=L.map('map',{zoomControl:false,zoomSnap:.5,minZoom:10.5,maxZoom:19,maxBounds:[[-7.56,112.44],[-7.08,112.98]]}).setView([-7.29,112.735],12.5)
+L.control.zoom({position:'topright'}).addTo(map)
 map.createPane('names').style.zIndex=310; map.getPane('names').style.pointerEvents='none'
 map.createPane('cells').style.zIndex=300
 map.createPane('transit').style.zIndex=380
 map.createPane('circles').style.zIndex=390
+map.createPane('doors').style.zIndex=395
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>').addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
-const drawn=L.layerGroup().addTo(map)
+const drawn=L.layerGroup().addTo(map), doors=L.layerGroup().addTo(map)
 const say=t=>$('say').textContent=t
 
-/* ---- network: a GeoJSON FeatureCollection. Every stop sits exactly on a vertex of its line. ---- */
-const lines=()=>net.features.filter(f=>f.geometry.type==='LineString')
-const lineOf=id=>lines().find(f=>f.properties.id===id)
-const at=(c,p)=>c.findIndex(q=>q[0]===p[0]&&q[1]===p[1])
-const stopsOf=l=>net.features.filter(f=>f.geometry.type==='Point'&&f.properties.line===l.properties.id)
-  .sort((a,b)=>at(l.geometry.coordinates,a.geometry.coordinates)-at(l.geometry.coordinates,b.geometry.coordinates))
+/* ---- network: lines, stops in running order, walks between systems (link) and ways to buildings (place) ---- */
+const lines=()=>net.lines, lineOf=id=>net.lines.find(l=>l.id===id)
 const ll=p=>L.latLng(p[1],p[0]), metres=(a,b)=>ll(a).distanceTo(ll(b))
 const len=c=>c.reduce((s,p,i)=>i?s+metres(c[i-1],p):0,0)
-const round=p=>[+p.lng.toFixed(5),+p.lat.toFixed(5)]
-const real=l=>['official','track'].includes(l.properties.status), core=l=>l.properties.status==='official'     // real track stays put; only the SRRL plan cannot be renamed or deleted
-const KIND={reopen:'Closed in 2021, worth reopening',first:'Station without passenger trains today',new:'New stop on existing track'}
-
-/** Closest point of a line to p, inserted as a vertex when it is not one yet. */
-function anchor(c,p){
-  const P=q=>map.project(ll(q),18); let best
-  c.slice(1).forEach((q,i)=>{
-    const s=L.LineUtil.closestPointOnSegment(P(p),P(c[i]),P(q)), d=s.distanceTo(P(p))
-    if(!best||d<best.d) best={d,i,v:round(map.unproject(s,18))}
-  })
-  if(at(c,best.v)<0) c.splice(best.i+1,0,best.v)
-  return best.v
+function load(raw){
+  const f=raw.features, of=k=>f.filter(x=>x.properties.kind===k&&x.geometry.type!=='Point').map(x=>({...x.properties,c:x.geometry.coordinates}))
+  net={features:f,links:of('link'),places:of('place'),shapes:of('building'),stations:new Map}
+  net.lines=f.filter(x=>x.properties.id).map(x=>{ const l={...x.properties,c:x.geometry.coordinates}; let i=-1
+    l.code=CODE[l.id]; l.stops=f.filter(s=>s.properties.line===l.id).map(s=>{ const at=s.geometry.coordinates; i=l.c.findIndex((p,j)=>j>i&&p[0]===at[0]&&p[1]===at[1]); return {...s.properties,at,i,l} })   // a loop passes one stop twice, so look forward only
+    let n=0; l.stops.forEach((s,j)=>{ if(!s.again) s.no=l.code+String(++n).padStart(2,'0'); const to=l.stops[j+1]; if(to) s.part=l.c.slice(s.i,to.i+1) }); return l })
+  for(const l of net.lines) for(const s of l.stops){ const k=s.at.join(), g=net.stations.get(k)||{name:s.name,at:s.at,stops:[]}; if(!s.again) g.stops.push(s); net.stations.set(k,g); s.station=g }
+  for(const g of net.stations.values()){ g.change=g.stops.length>1; g.doors=net.places.filter(p=>p.stop===g.name); g.walks=net.links.filter(k=>k.a===g.name||k.b===g.name) }
 }
-/** Move the stop at vertex i to p; the line bends with it, up to the neighbouring stops. */
-function pull(c,i,p,fixedAt){
-  const out=c.map(q=>[...q]), dx=p[0]-c[i][0], dy=p[1]-c[i][1]
-  for(const step of [-1,1]){
-    let j=i; while(c[j+step]&&!(j!==i&&fixedAt.has(j))) j+=step
-    const total=len(step<0?c.slice(j,i+1):c.slice(i,j+1)); let run=0
-    for(let k=i+step;k!==j+step&&total;k+=step){
-      run+=metres(c[k],c[k-step]); const w=Math.max(0,1-run/total)
-      out[k]=[+(c[k][0]+dx*w).toFixed(5),+(c[k][1]+dy*w).toFixed(5)]
-    }
-  }
-  out[i]=p; return out
-}
-/** Throws when a file is not a usable network; puts stray stops back on their line. */
-function check(n){
-  const num=p=>Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90
-  if(n?.type!=='FeatureCollection'||!Array.isArray(n.features)) throw Error('This is not a GeoJSON FeatureCollection.')
-  const ids=new Set
-  for(const f of n.features){
-    const g=f?.geometry, p=f?.properties
-    if(g?.type==='LineString'){
-      if(!Array.isArray(g.coordinates)||g.coordinates.length<2||!g.coordinates.every(num)) throw Error('A line has broken coordinates.')
-      if(typeof p?.id!=='string'||ids.has(p.id)) throw Error('Every line needs its own "id".')
-      ids.add(p.id); p.name=String(p.name??p.id)
-      if(!/^#[0-9a-f]{6}$/i.test(p.color)) p.color=COLORS[ids.size%COLORS.length]
-    }else if(g?.type!=='Point'||!num(g.coordinates)) throw Error('Only lines and points can be loaded.')
-  }
-  if(!ids.size) throw Error('There is no line in this file.')
-  for(const f of n.features) if(f.geometry.type==='Point'){
-    const l=n.features.find(x=>x.geometry.type==='LineString'&&x.properties.id===f.properties?.line)
-    if(!l) throw Error('A stop has no matching line.')
-    f.properties.name=String(f.properties.name??'Stop')
-    if(at(l.geometry.coordinates,f.geometry.coordinates)<0) f.geometry.coordinates=anchor(l.geometry.coordinates,f.geometry.coordinates)
-  }
-  return n
-}
-function change(fn){                                   // every edit goes through here: undo, autosave, redraw
-  past.push(JSON.stringify(net)); if(past.length>100) past.shift()
-  fn(); store(); render()
-}
-function store(){ try{localStorage.setItem(KEY,JSON.stringify(net))}catch{ say('This browser cannot save edits. Export before you leave.') } }
+const isUnder=s=>{ const j=s.l.stops.indexOf(s), a=s.l.stops[j-1]; return s.next==='under'||!s.part&&a?.next==='under' }
+const level=s=>isUnder(s)?'underground':s.l.system!=='KRL'||s.name==='Kalimas'?'elevated':'on today\'s track'
+const under=l=>l.stops.reduce((a,s)=>a+(s.next==='under'?len(s.part):0),0)
+const built=l=>l.system==='KRL'?l.stops.reduce((a,s)=>a+(s.next==='new'?len(s.part):0),0):len(l.c)          // metres of new track
+const cost=l=>((built(l)-under(l))*TRILLION.up+under(l)*TRILLION.under)/1000
+const kmText=m=>(m/1000).toFixed(1)+'\u00a0km', ten=m=>Math.max(10,Math.round(m/10)*10)+'\u00a0m'
+const way=k=>k.how==='under'?'Underground passage':'Covered bridge'
 
 /* ---- base map: every street, track and river, drawn from city.json ---- */
 let city
@@ -373,23 +429,6 @@ function nameStreets(){
 }
 map.on('moveend resize',nameStreets)
 
-/* ---- elevated or underground ---- */
-let build={}
-/** Average room between buildings and chance of underground along a stretch, from points within 60 m of it. */
-function digging(part){
-  const q=[]; for(const l of Object.values(build)) for(const b of l) if(part.some((p,i)=>i&&toSeg(b,part[i-1],p)<60)) q.push(b)
-  return q.length?{room:Math.round(q.reduce((a,b)=>a+b[2],0)/q.length),chance:Math.round(q.reduce((a,b)=>a+b[3],0)/q.length)}:null
-}
-function toSeg(p,a,b){ const ax=(a[0]-p[0])*KX,ay=(a[1]-p[1])*KY,bx=(b[0]-p[0])*KX,by=(b[1]-p[1])*KY,dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))); return Math.hypot(ax+t*dx,ay+t*dy) }
-/** A stop of another line at the same point: together they are one interchange. */
-const twins=s=>net.features.filter(o=>o.geometry.type==='Point'&&o.properties.line!==s.properties.line&&metres(o.geometry.coordinates,s.geometry.coordinates)<SHARE)
-/** The stretches of a line after each stop, with how each is built. */
-function stretches(l){
-  const c=l.geometry.coordinates, st=stopsOf(l)
-  return st.slice(0,-1).map((s,i)=>({stop:s,to:st[i+1],under:s.properties.next==='under',part:c.slice(at(c,s.geometry.coordinates),at(c,st[i+1].geometry.coordinates)+1)}))
-}
-const cost=l=>{ const under=stretches(l).filter(x=>x.under).reduce((a,x)=>a+len(x.part),0); return ((len(l.geometry.coordinates)-under)*TRILLION.up+under*TRILLION.under)/1000 }
-
 /* ---- people near a stop ---- */
 let cells=[]
 const KX=111320*Math.cos(7.28*Math.PI/180), KY=110574
@@ -399,123 +438,121 @@ function around(p){
   for(const c of cells){ const d=Math.hypot((c[0]-p[0])*KX,(c[1]-p[1])*KY); if(d<=WALK)people+=c[2]*.0625; if(d<best){best=d;share=c[3]/100} }
   return {density:people/(Math.PI*.64),walk:best<400?people*share:0}
 }
-function middle(c){ let half=len(c)/2; for(let i=1;i<c.length;i++){ const d=metres(c[i-1],c[i]); if(d>=half){const t=half/d;return [c[i-1][0]+(c[i][0]-c[i-1][0])*t,c[i-1][1]+(c[i][1]-c[i-1][1])*t]} half-=d } return c[0] }
 
 /* ---- drawing ---- */
-const ink=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return r*.299+g*.587+b*.114>150?'#14181d':'#fff'}
+const ink=hex=>{const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));return r*.299+g*.587+b*.114>140?'#14181d':'#fff'}
 const el=(tag,text,props={})=>Object.assign(document.createElement(tag),{textContent:text},props)
 const go=(text,href)=>el('a',text,{href,target:'_blank',rel:'noopener'})
-const kmText=m=>(m/1000).toFixed(1)+' km'
+const badge=(l,t=l.code)=>{ const b=el('i',t,{className:'badge '+l.system}); b.style.cssText=`--c:${l.color};--t:${ink(l.color)};font-style:normal`; return b }
+const shown=l=>system==='All'||l.system===system
+function choose(id,fly=true){ sel=id; map.closePopup(); if(!shown(lineOf(id))){ system='All'; filter() } render(); $('strip').scrollLeft=0; if(fly&&!planOn) fit(true); if(planOn) drawPlan() }
+function filter(){ for(const b of $('sys').children) b.setAttribute('aria-pressed',b.textContent===system) }
 function render(){
-  if(!lineOf(sel)) sel=lines()[0].properties.id
-  drawn.clearLayers()
-  for(const l of [...lines()].sort((a,b)=>(a.properties.id===sel)-(b.properties.id===sel))) drawLine(l)
-  const l=lineOf(sel), p=l.properties, st=stopsOf(l), c=l.geometry.coordinates
-  document.documentElement.style.setProperty('--line',p.color)
-  document.documentElement.style.setProperty('--on',ink(p.color))
-  $('tabs').replaceChildren(...lines().map(x=>{
-    const b=el('button',x.properties.name,{onclick(){stopMode();sel=x.properties.id;render();$('strip').scrollLeft=0}})
-    b.setAttribute('aria-pressed',x.properties.id===sel); return b }))
-  const span=st.length>1?len(c.slice(at(c,st[0].geometry.coordinates),at(c,st.at(-1).geometry.coordinates)+1)):0
-  $('sum').replaceChildren(el('b',kmText(len(c))),el('span',`${st.length} stops`+(span?`, ${kmText(span/(st.length-1))} apart on average`:'')))
-  $('sum').append(el('span',real(l)?'on existing track':'about Rp'+cost(l).toFixed(1)+' trillion to build'))
-  if(p.note) $('sum').append(el('span',p.note,{className:'note'}))
-  if(!core(l)) $('sum').append(el('button','Rename',{onclick:()=>renameLine(l)}))
-  if(!core(l)&&lines().length>1) $('sum').append(el('button','Delete line',{onclick(){stopMode();change(()=>net.features=net.features.filter(f=>f!==l&&f.properties.line!==p.id))}}))
+  const l=lineOf(sel), st=l.stops
+  document.documentElement.style.setProperty('--line',l.color)
+  $('tabs').replaceChildren(...lines().filter(shown).map(x=>{ const b=el('button','',{onclick:()=>choose(x.id)}); b.append(badge(x),el('span',x.name.replace(' Line',''))); b.title=x.name; b.setAttribute('aria-label',x.name); b.setAttribute('aria-pressed',x.id===sel); return b }))
+  $('sum').replaceChildren(el('b',l.name),el('span',`${l.system}, ${kmText(len(l.c))}, ${st.filter(s=>!s.again).length} stops`),el('span',l.system==='KRL'&&!built(l)?'on today\'s track':'about Rp'+cost(l).toFixed(1)+' trillion to build'),el('span',l.note,{className:'note'}))
   $('strip').replaceChildren(...st.map((s,i)=>{
-    const li=el('li',''), q=s.geometry.coordinates, b=el('button',s.properties.name,{onclick(){ map.setView(ll(q),Math.max(map.getZoom(),14),{animate:false});s.open?.()}})
-    for(const o of net.features) if(o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,q)<=TRANSFER)
-      b.append(el('small',metres(o.geometry.coordinates,q)<SHARE?'Change here for '+lineOf(o.properties.line).properties.name.split(' ')[0]:`${lineOf(o.properties.line).properties.name.split(' ')[0]} at ${o.properties.name}, ${Math.round(metres(o.geometry.coordinates,q)/10)*10} m`))
-    const people=around(q).walk; if(people>50) b.append(el('small','about '+(Math.round(people/100)*100).toLocaleString('en-US')+' residents'))
-    if(KIND[s.properties.kind]) b.append(el('small',KIND[s.properties.kind]))
-    if(st[i+1]){
-      const part=c.slice(at(c,q),at(c,st[i+1].geometry.coordinates)+1), gap=len(part), e=el('em',kmText(gap)+(s.properties.next==='under'?', under':''))
-      const {density}=around(middle(part)); if(density>1000){   // outside the area with resident numbers there is nothing to judge
-        const [,lo,hi]=RULE.find(r=>density>=r[0])
-        if(gap<lo*.93){e.className='near';e.textContent+=', too close'} else if(gap>hi*1.07){e.className='far';e.textContent+=', too far'}
-      }
-      li.append(e)
-    }
+    const li=el('li','',{className:s.next==='under'?'under':''}), g=s.station, b=el('button',s.name,{className:g.change?'change':'',onclick:()=>visit(g)}); li.style.setProperty('--n',i)
+    const others=g.stops.filter(o=>o.l!==l).map(o=>o.l.name.replace(' Line','')); if(others.length) b.append(el('small','Change for '+others.join(', ')))
+    for(const k of g.walks) b.append(el('small',`${k.how==='under'?'Passage':'Bridge'} to ${k.a===g.name?k.b:k.a}, ${ten(k.m)}`))
+    if(g.doors.length) b.append(el('small',g.doors.length+(g.doors.length>1?' buildings':' building')+' connected'))
+    const people=around(s.at).walk; if(people>50) b.append(el('small','about '+(Math.round(people/100)*100).toLocaleString('en-US')+' residents'))
+    if(KIND[s.kind]&&s.kind!=='new') b.append(el('small',KIND[s.kind]))
+    if(s.part) li.append(el('em',kmText(len(s.part))+(s.next==='new'?', new track':'')))
     li.append(b); return li }))
-  $('undo').disabled=!past.length; map.invalidateSize({pan:false})
-  $('bend').disabled=real(l)
-  nameStreets(); if(planOn) drawPlan()
+  drawLines(); drawDoors(); map.invalidateSize({pan:false}); nameStreets()
 }
-function drawLine(l){
-  const p=l.properties, on=p.id===sel, c=l.geometry.coordinates, st=stopsOf(l)
-  const casing=L.polyline(c.map(ll),{color:'#fff',weight:on?12:9,interactive:false,pmIgnore:true}).addTo(drawn)
-  const path=L.polyline(c.map(ll),{color:p.color,weight:on?7:5}).addTo(drawn)
-  const dashes=real(l)?[]:stretches(l).filter(x=>x.under).map(x=>L.polyline(x.part.map(ll),{color:'#fff',weight:on?4:3,dashArray:'7 8',lineCap:'butt',interactive:false,pmIgnore:true}).addTo(drawn))
-  path.on('click',e=>{ if(mode)return; L.DomEvent.stop(e); sel=p.id; render() })
-  l.path=path; Object.defineProperty(l,'path',{enumerable:false})
-  for(const s of st){
-    const q=s.geometry.coordinates, fixed=s.properties.fixed===true
-    const ring=walk&&L.circle(ll(q),{radius:WALK,pane:'circles',color:p.color,weight:1,fillOpacity:on?.16:.07,interactive:false,pmIgnore:true}).addTo(drawn)
-    const same=twins(s), lead=same.find(o=>fixed&&!o.properties.fixed||o.properties.fixed===s.properties.fixed&&o.properties.line<p.id)
-    if(lead){ Object.defineProperty(s,'open',{value:()=>lead.open?.(),configurable:true}); continue }   // the other line draws the shared point
-    const icon=L.divIcon({className:'stop'+(same.length?' change':fixed?' fixed':'')+(s.properties.kind?' '+s.properties.kind:''),iconSize:[36,36],html:'<i></i>'})
-    const m=L.marker(ll(q),{icon,draggable:!fixed,title:s.properties.name,alt:s.properties.name,zIndexOffset:on?500:0}).addTo(drawn)
-    m.getElement().style.setProperty('--c',p.color)
-    m.bindTooltip(el('span',s.properties.name),{permanent:true,direction:'right',offset:[12,0],className:'nm'})
-    let next
-    const i=at(c,q), stopsAt=new Set(st.map(x=>at(c,x.geometry.coordinates)))
-    m.on('dragstart',()=>dashes.forEach(d=>d.remove()))
-    m.on('drag',()=>{
-      const to=round(m.getLatLng())
-      if(real(l)){ next={c:c.map(x=>[...x])}; next.v=anchor(next.c,to) }   // real track stays put, the stop slides along it
-      else next={c:pull(c,i,to,stopsAt),v:to}
-      path.setLatLngs(next.c.map(ll)); casing.setLatLngs(next.c.map(ll)); if(ring) ring.setLatLng(ll(next.v))
-    })
-    m.on('dragend',()=>{
-      if(!next) return
-      const meet=!real(l)&&net.features.find(o=>o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,next.v)<SNAP)   // dropped on another line's stop: share it
-      if(meet){ const to=[...meet.geometry.coordinates]; next={c:pull(c,i,to,stopsAt),v:to} }
-      change(()=>{ l.geometry.coordinates=next.c; s.geometry.coordinates=next.v; sel=p.id })
-    })
-    m.on('click',()=>{ if(!mode) openStop() })
-    const openStop=()=>{
-      const box=el('div','',{className:'pop'})
-      if(fixed) box.append(el('b',s.properties.name),el('span',KIND[s.properties.kind]||'Existing station, kept fixed.'))
-      else{
-        const name=el('input','',{value:s.properties.name,maxLength:40}); name.setAttribute('aria-label','Stop name')
-        name.onchange=()=>name.value.trim()&&change(()=>s.properties.name=name.value.trim())
-        box.append(name,el('span',same.length?'Interchange with '+same.map(o=>lineOf(o.properties.line).properties.name).join(' and ')+'. Drag it away to split it.':real(l)?KIND.new+'. Drag it along the track.':'Drag the stop to move it. Drop it on another line\'s stop to share one station.'))
-        const sec=stretches(l).find(x=>x.stop===s)
-        if(sec&&!real(l)){
-          const w=el('label','To '+sec.to.properties.name+', '+kmText(len(sec.part))), pick=el('select',''), d=digging(sec.part)
-          pick.append(new Option('Elevated, Rp'+(len(sec.part)*TRILLION.up/1000).toFixed(1)+' T','up'),new Option('Underground, Rp'+(len(sec.part)*TRILLION.under/1000).toFixed(1)+' T','under')); pick.value=sec.under?'under':'up'
-          pick.onchange=()=>change(()=>{ if(pick.value==='under') s.properties.next='under'; else delete s.properties.next }); w.append(pick)
-          box.append(w); if(d) box.append(el('span',`About ${d.room} m between buildings. Chance of underground: ${d.chance}%.`))
-        }
-        if(st.length>2) box.append(el('button','Delete stop',{onclick:()=>change(()=>net.features=net.features.filter(f=>f!==s))}))
-      }
-      const after=st[st.indexOf(s)+1], codes=busesNear(q)
-      if(codes.length) box.append(el('span','Within 400 m:'),...busList(codes))
-      box.append(go('Transport here in Google Maps',gPlace(q))); if(after) box.append(go('Today to '+after.properties.name+' by bus or train',gTrip(pin(q),pin(after.geometry.coordinates))))
-      L.popup({offset:[0,-8],maxHeight:Math.max(150,map.getSize().y-70),autoPanPadding:[8,8]}).setLatLng(ll(q)).setContent(box).addTo(drawn)
-    }
-    Object.defineProperty(s,'open',{value:openStop,configurable:true})
+let last
+function drawLines(){
+  drawn.clearLayers()
+  for(const l of [...lines()].sort((a,b)=>shown(a)-shown(b)||(a.id===sel)-(b.id===sel))){
+    const on=l.id===sel, dim=shown(l)?1:.2
+    if(dim===1) L.polyline(l.c.map(ll),{color:'#fff',weight:on?13:9,interactive:false}).addTo(drawn)
+    const path=L.polyline(l.c.map(ll),{color:l.color,weight:on?8:5,opacity:dim}).addTo(drawn).on('click',e=>{ L.DomEvent.stop(e); choose(l.id,false) }).bindTooltip(l.name,{sticky:true})
+    if(on&&last!==sel&&!calm){ const p=path.getElement(), n=p.getTotalLength(); p.animate([{strokeDasharray:n+' '+n,strokeDashoffset:n},{strokeDasharray:n+' '+n,strokeDashoffset:0}],{duration:1100,easing:'ease-in-out'}) }
+    if(dim===1) for(const s of l.stops) if(s.next==='under') L.polyline(s.part.map(ll),{color:'#fff',weight:on?3:2,dashArray:'7 8',lineCap:'butt',interactive:false}).addTo(drawn)
+  }
+  last=sel
+  for(const g of net.stations.values()){
+    const l=g.stops.find(s=>s.l.id===sel)?.l||g.stops[0].l, seen=g.stops.some(s=>shown(s.l))
+    if($('walk').checked&&seen) L.circle(ll(g.at),{radius:WALK,pane:'circles',color:l.color,weight:1,fillOpacity:.1,interactive:false}).addTo(drawn)
+    const m=L.marker(ll(g.at),{icon:mark(g),title:g.name,alt:g.name,zIndexOffset:g.change?600:0}).addTo(drawn)
+    m.getElement().style.setProperty('--c',l.color); m.getElement().classList.toggle('dim',!seen)
+    if(seen) m.bindTooltip(el('span',g.name),{permanent:true,direction:'right',offset:[g.change?15:12,0],className:'nm'})
+    m.on('click',()=>open(g)); g.pin=m
   }
 }
-function renameLine(l){
-  const i=el('input','',{value:l.properties.name,maxLength:40}); i.setAttribute('aria-label','Line name')
-  i.style.cssText='min-height:44px;font-size:16px;padding:4px 10px;border:0;border-radius:6px;color:#14181d;background:#fff'
-  const done=()=>i.value.trim()&&i.value.trim()!==l.properties.name?change(()=>l.properties.name=i.value.trim()):render()
-  i.onblur=done; i.onkeydown=e=>e.key==='Enter'&&i.blur(); $('sum').replaceChildren(i); i.focus()
+const mark=g=>L.divIcon({className:'stop '+(g.change?'change':g.stops[0].l.system+(g.stops[0].kind?' '+g.stops[0].kind:'')),iconSize:[36,36],html:'<i></i>'})
+/** Everything about one station, for both maps. */
+function sheet(g){
+  const box=el('div','',{className:'pop'}), tags=el('div','',{className:'tags'})
+  tags.append(...g.stops.map(s=>{ const t=el('span',''); t.append(badge(s.l,s.no.replace(/^\D+/,'')),`${s.l.name}, ${level(s)}`); return t })); box.append(el('b',g.name),tags)
+  const kind=g.stops.map(s=>KIND[s.kind]).find(Boolean); if(kind) box.append(el('span',kind))
+  for(const k of g.walks){ const to=k.a===g.name?k.b:k.a, o=[...net.stations.values()].find(x=>x.name===to); box.append(el('span',`${way(k)}, ${ten(k.m)}, to ${to} for the ${o.stops.map(s=>s.l.name).join(' and ')}`)) }
+  if(g.doors.length){ const ul=el('ul',''); ul.append(...g.doors.map(d=>{ const li=el('li',d.name); li.append(el('small',`${TYPE[d.type]}. ${way(d)}, ${ten(d.m)}`)); return li })); box.append(ul) }
+  const codes=busesNear(g.at); if(codes.length) box.append(...busList(codes))
+  box.append(go('Transport here in Google Maps',gPlace(g.at))); return box
+}
+function open(g){ L.popup({offset:[0,-8],maxHeight:Math.max(150,map.getSize().y-150),autoPanPaddingTopLeft:[10,innerWidth<=900?136:76],autoPanPaddingBottomRight:[10,10]}).setLatLng(ll(g.at)).setContent(sheet(g)).openOn(map) }
+/** Go to a station on whichever map is showing. */
+function visit(g){
+  if(planOn){ const n=chart.nodes.find(n=>n.g===g); plan2.panTo(flat(n.xy),{animate:!calm}); n.open(); return }
+  map.closePopup(); const z=Math.max(map.getZoom(),14.5), show=()=>{ open(g); g.pin.getElement()?.classList.add('ping') }
+  if(calm){ map.setView(ll(g.at),z,{animate:false}); show() } else { map.once('moveend',show); map.flyTo(ll(g.at),z,{duration:.9}) }
 }
 
-/* ---- metro view: a diagram drawn from the same network, with every section at 0, 45 or 90 degrees ---- */
-let planOn=false, plan2, signs
+/* ---- bridges and passages ---- */
+function drawDoors(){
+  doors.clearLayers(); if(!$('doors').checked) return
+  const seen=t=>[...net.stations.values()].some(g=>g.name===t&&g.stops.some(s=>shown(s.l)))
+  const r=L.canvas({pane:'doors',tolerance:5}), z=map.getZoom()
+  const line=(k,w,dash)=>{ L.polyline(k.c.map(ll),{renderer:r,color:'#fff',weight:w+3,interactive:false}).addTo(doors); return L.polyline(k.c.map(ll),{renderer:r,color:'#14181d',weight:w,dashArray:dash&&k.how==='under'?'5 5':null}).addTo(doors) }
+  if(z>=13) for(const s of net.shapes) L.polygon(s.c[0].map(ll),{renderer:r,color:'#5b3f2a',weight:1.5,fillColor:'#b98f6b',fillOpacity:.45,interactive:false}).addTo(doors)
+  if(z>=13) for(const d of net.places) if(seen(d.stop)){
+    const end=d.c.at(-1), tell=e=>{ L.DomEvent.stop(e); const box=el('div','',{className:'pop'}); box.append(el('b',d.name),el('span',TYPE[d.type]),el('span',`${way(d)} from ${d.stop}, ${ten(d.m)}`),go('See it in Google Maps',gPlace(end))); L.popup().setLatLng(ll(end)).setContent(box).openOn(map) }
+    line(d,z<14.5?2.5:4,true).on('click',tell)
+    const dot=L.circleMarker(ll(end),{renderer:r,radius:z<14.5?3.5:6,color:'#14181d',weight:2,fillColor:'#fff',fillOpacity:1}).addTo(doors).on('click',tell)
+    z>=15?dot.bindTooltip(el('span',d.name),{permanent:true,direction:'right',offset:[6,0],className:'nm bld'}):dot.bindTooltip(d.name)
+  }
+  for(const k of net.links) line(k,5,true).bindTooltip(`${way(k)}, ${k.a} to ${k.b}, ${ten(k.m)}`,{sticky:true})
+}
+
+/* ---- trains: a few per line, running back and forth on whichever map is showing ---- */
+const SPEED=330                                         // metres of track per second on screen
+function trainsOn(m,paths){
+  const cv=document.createElement('canvas'), g=cv.getContext('2d'); cv.className='trains'; const pane=m.createPane('trains'); pane.style.zIndex=590; pane.style.pointerEvents='none'; pane.append(cv)
+  let runs=[], busy=false, w=0, h=0, past=0
+  const measure=()=>{ runs=paths().map(({l,pts,km})=>{ const p=pts.map(q=>m.project(q)), at=[0]; for(let i=1;i<p.length;i++) at.push(at[i-1]+p[i].distanceTo(p[i-1])); return {l,p,at,all:at.at(-1),km} }) }
+  m.on('zoomstart',()=>busy=true); m.on('zoomend',()=>{ measure(); busy=false })
+  const frame=t=>{
+    requestAnimationFrame(frame); if(t-past<33||busy||(m===map)===planOn||document.hidden) return; past=t
+    const s=m.getSize(), r=Math.min(devicePixelRatio||1,2); if(w!==s.x||h!==s.y){ w=s.x; h=s.y; cv.width=w*r; cv.height=h*r; cv.style.width=w+'px'; cv.style.height=h+'px' }
+    L.DomUtil.setPosition(cv,m.containerPointToLayerPoint([0,0])); g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h); if(!$('trains').checked) return
+    const o=m.project(m.getCenter()).subtract(s.divideBy(2)), size=m===map?Math.max(.55,Math.min(1.25,(m.getZoom()-9)/4.5)):1
+    for(const {l,p,at,all,km} of runs){ if(!shown(l)) continue
+      const n=Math.max(2,Math.round(km/4))
+      for(let k=0;k<n;k++){
+        let u=(t/1000*SPEED/(km*1000)+2*k/n)%2; if(u>1) u=2-u
+        const d=u*all; let i=1; while(i<at.length-1&&at[i]<d) i++
+        const f=(d-at[i-1])/((at[i]-at[i-1])||1), a=p[i-1], b=p[i], x=a.x+(b.x-a.x)*f-o.x, y=a.y+(b.y-a.y)*f-o.y; if(x<-20||y<-20||x>w+20||y>h+20) continue
+        g.save(); g.translate(x,y); g.rotate(Math.atan2(b.y-a.y,b.x-a.x)); g.scale(size,size); g.beginPath(); g.roundRect(-11,-5,22,10,4); g.fillStyle='#fff'; g.fill(); g.lineWidth=2.5; g.strokeStyle='#14181d'; g.stroke(); g.fillStyle=l.color; g.fillRect(-6.5,-2,13,4); g.restore()
+      } }
+  }
+  requestAnimationFrame(frame); return measure
+}
+
+/* ---- metro map: a diagram drawn from the same network, with every section at 0, 45 or 90 degrees ---- */
+let plan2, signs, chart, replan
+const flat=p=>[p[1],p[0]]
 const UNIT=110, TURN=Math.PI/4, unit=k=>[Math.sin(k*TURN),Math.cos(k*TURN)]          // k counts clockwise from north
 /** Places every station: a direction for each section first, then lengths that make the sections meet. */
 function layout(){
-  const nodes=[], node=s=>nodes.find(n=>n.stops.includes(s)), edges=[]
-  for(const s of net.features) if(s.geometry.type==='Point'){
-    const n=nodes.find(n=>twins(s).some(o=>n.stops.includes(o))); n?n.stops.push(s):nodes.push({stops:[s],at:[s.geometry.coordinates[0]*KX/1000,s.geometry.coordinates[1]*KY/1000]}) }
-  const join=(a,b,o)=>{ const dx=b.at[0]-a.at[0], dy=b.at[1]-a.at[1], km=Math.hypot(dx,dy); if(a===b) return
-    const twin=o.l&&edges.find(e=>e.ls&&(e.a===a&&e.b===b||e.a===b&&e.b===a)); if(twin) twin.ls.push(o); else edges.push({a,b,km,turn:Math.atan2(dx,dy)/TURN,walk:o.walk,ls:o.l&&[o]}) }
-  for(const l of lines()){ const st=stopsOf(l); st.slice(1).forEach((s,i)=>join(node(st[i]),node(s),{l,under:st[i].properties.next==='under'})) }
-  nodes.forEach((a,i)=>nodes.slice(i+1).forEach(b=>{ const m=Math.min(...a.stops.flatMap(s=>b.stops.map(o=>s.properties.line===o.properties.line?1e9:metres(s.geometry.coordinates,o.geometry.coordinates)))); if(m<=TRANSFER) join(a,b,{walk:Math.round(m/10)*10}) }))
+  const nodes=[...net.stations.values()].map(g=>({g,at:[g.at[0]*KX/1000,g.at[1]*KY/1000]})), node=g=>nodes.find(n=>n.g===g), named=t=>nodes.find(n=>n.g.name===t), edges=[]
+  const join=(a,b,o)=>{ const dx=b.at[0]-a.at[0], dy=b.at[1]-a.at[1]
+    const twin=o.l&&edges.find(e=>e.ls&&(e.a===a&&e.b===b||e.a===b&&e.b===a)); if(twin) twin.ls.push(o); else edges.push({a,b,km:Math.hypot(dx,dy),turn:Math.atan2(dx,dy)/TURN,walk:o.walk,ls:o.l&&[o]}) }
+  for(const l of lines()) l.stops.slice(1).forEach((s,i)=>join(node(l.stops[i].station),node(s.station),{l,under:l.stops[i].next==='under'}))
+  for(const k of net.links) join(named(k.a),named(k.b),{walk:k})
   // directions: keep the real order of the sections around a station and give each its own; long sections matter more
   const mod=x=>((x%8)+8)%8, off=(a,b)=>{const d=mod(a-b);return Math.min(d,8-d)}
   const around=n=>edges.filter(e=>e.a===n||e.b===n)
@@ -530,133 +567,79 @@ function layout(){
     }
     pick(0,[],0); es.forEach((x,i)=>x.e.dir=mod((best[1]?.[i]??Math.round(x.out))+(x.e.a===n?0:4)))
   }
-  const hub=n=>new Set(n.stops.map(s=>s.properties.line)).size>1       // interchange names are longer, so they get more room
+  const hub=n=>n.g.change                               // interchange names are longer, so they get more room
   for(const n of nodes) n.p=[n.at[0]-nodes[0].at[0],n.at[1]-nodes[0].at[1]]
   for(let t=0;t<3000;t++) for(const e of edges){
-    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, least=e.walk?.85:hub(e.a)&&hub(e.b)?1.35:hub(e.a)||hub(e.b)?1.1:.9, long=Math.max(least,along+(t<800&&!e.walk?(1-along)*.1:0))
+    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, least=e.walk?1:Math.max(hub(e.a)&&hub(e.b)?1.35:hub(e.a)||hub(e.b)?1.1:.9,e.dir%4===2?Math.min(2,e.km*1.15):Math.min(1.3,e.km*.75)), long=Math.max(least,along+(t<800&&!e.walk?(1-along)*.1:0))
     const mx=(ux*long-vx)/2, my=(uy*long-vy)/2; e.a.p[0]-=mx; e.a.p[1]-=my; e.b.p[0]+=mx; e.b.p[1]+=my }
   for(const n of nodes) n.xy=[n.p[0]*UNIT,n.p[1]*UNIT]
   return {nodes,edges}
 }
 function drawPlan(){
-  if(!plan2){ plan2=L.map('plan',{crs:L.CRS.Simple,zoomSnap:.25,minZoom:-2,maxZoom:1.5,attributionControl:false}).setView([0,0],0); signs=L.featureGroup().addTo(plan2); plan2.on('zoomend',()=>planOn&&drawPlan()) }
+  if(!plan2){ plan2=L.map('plan',{crs:L.CRS.Simple,zoomSnap:.25,minZoom:-2,maxZoom:1.5,zoomControl:false,attributionControl:false}).setView([0,0],0); L.control.zoom({position:'topright'}).addTo(plan2); signs=L.featureGroup().addTo(plan2); chart=layout(); plan2.on('zoomend',()=>planOn&&drawPlan())
+    replan=trainsOn(plan2,()=>lines().map(l=>({l,km:len(l.c)/1000,pts:planPath(l)}))) }
   signs.clearLayers(); const k=2**plan2.getZoom()
-  const {nodes,edges}=layout(), at=p=>[p[1],p[0]], line=(e,o,side=0)=>{ const [x,y]=unit(e.dir).map(v=>v*side/k); return L.polyline([e.a,e.b].map(n=>at([n.xy[0]+y,n.xy[1]-x])),{interactive:false,...o}).addTo(signs) }
-  const order=[...edges].sort((a,b)=>!!b.walk-!!a.walk)
-  for(const e of order) if(e.walk) line(e,{color:'#14181d',weight:5,dashArray:'1 9'})
+  const {nodes,edges}=chart, at=flat, spot=(n,e,side)=>{ const [x,y]=unit(e.dir).map(v=>v*side/k); return at([n.xy[0]+y,n.xy[1]-x]) }, line=(e,o,side=0)=>L.polyline([spot(e.a,e,side),spot(e.b,e,side)],{interactive:false,...o}).addTo(signs)
+  const order=[...edges].sort((a,b)=>!!b.walk-!!a.walk), sideOf=(e,i)=>(i-(e.ls.length-1)/2)*11
+  planPath=l=>{ const out=[]; l.stops.slice(1).forEach((s,j)=>{ const A=l.stops[j].station, B=s.station, e=edges.find(e=>e.ls?.some(x=>x.l===l)&&(e.a.g===A&&e.b.g===B||e.a.g===B&&e.b.g===A)), side=sideOf(e,e.ls.findIndex(x=>x.l===l)), p=[spot(e.a,e,side),spot(e.b,e,side)]; out.push(...(e.a.g===A?p:p.reverse())) }); return out }
+  for(const e of order) if(e.walk){ line(e,{color:'#14181d',weight:11}); line(e,{color:'#fff',weight:5,dashArray:e.walk.how==='under'?'7 7':null,lineCap:'butt'}) }
   for(const e of order) if(!e.walk) line(e,{color:'#fff',weight:6+11*e.ls.length})
-  for(const e of order) if(!e.walk) e.ls.forEach(({l,under},i)=>{ const side=(i-(e.ls.length-1)/2)*11; line(e,{color:l.properties.color,weight:11},side); if(under) line(e,{color:'#fff',weight:4,dashArray:'7 9',lineCap:'butt'},side) })
+  for(const e of order) if(!e.walk) e.ls.forEach(({l,under},i)=>{ const side=sideOf(e,i), dim=shown(l)?1:.15; line(e,{color:l.color,weight:11,opacity:dim},side); if(under&&dim===1) line(e,{color:'#fff',weight:3,dashArray:'7 9',lineCap:'butt'},side) })
   const sign=(xy,html)=>L.marker(at(xy),{interactive:false,keyboard:false,icon:L.divIcon({className:'sign',iconSize:[0,0],html})}).addTo(signs)
   // names: try each side and keep the one that crosses the fewest lines, stations and names, a few rounds over
   const px=p=>[p[0]*k,p[1]*k], seg=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))); return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1]) }
   const ends=edges.map(e=>[px(e.a.xy),px(e.b.xy)])
-  for(const n of nodes){ n.change=new Set(n.stops.map(s=>s.properties.line)).size>1; n.name=[...new Set(n.stops.map(s=>s.properties.name))].join(' / '); n.gap=n.change?22:15; n.label=null }
-  for(let t=0;t<12;t++) for(const n of nodes){
+  for(const n of nodes){ n.change=n.g.change; n.name=n.g.name; n.gap=n.change?22:15; n.label=null }
+  // two passes, stations taken in opposite order, and the tidier result wins
+  const passes=[nodes,[...nodes].reverse()].map(row=>{ for(const n of nodes) n.label=null; let sum=0
+  for(let t=0;t<7;t++){ sum=0; for(const n of row){
     const o0=px(n.xy), wide=n.name.length*(n.change?9.4:7.9)
     n.label=[[0,1],[0,-1],[-45,1],[-45,-1],[45,1],[45,-1]].map(([deg,way],i)=>{
       const a=-deg*Math.PI/180, ux=Math.cos(a)*way, uy=Math.sin(a)*way, dots=[]; for(let d=n.gap;d<=n.gap+wide;d+=8) dots.push([o0[0]+ux*d,o0[1]+uy*d])
       let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=4; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<15)) bad+=4 } }
       return {bad,deg,way,dots} }).reduce((a,b)=>b.bad<a.bad?b:a)
-  }
+    sum+=n.label.bad } }
+  return {sum,labels:new Map(nodes.map(n=>[n,n.label]))} }).reduce((a,b)=>b.sum<a.sum?b:a)
+  for(const n of nodes) n.label=passes.labels.get(n)
   for(const n of nodes){
-    const {change,name:names,gap,label:best}=n
-    const t=el('span',names,{className:change?'big':''}); t.style.transform=`rotate(${best.deg}deg) translateX(${best.way>0?gap+'px':`calc(-100% - ${gap}px)`})`
-    sign(n.xy,t)
-    const m=L.marker(at(n.xy),{title:names,alt:names,icon:L.divIcon({className:'stop'+(change?' change':'')+(n.stops[0].properties.kind?' '+n.stops[0].properties.kind:''),iconSize:[36,36],html:'<i></i>'})}).addTo(signs)
-    m.getElement().style.setProperty('--c',lineOf(n.stops[0].properties.line).properties.color)
-    const open=()=>{
-      const box=el('div','',{className:'pop'}), q=n.stops[0].geometry.coordinates, codes=busesNear(q)
-      box.append(el('b',names),el('span',[...new Set(n.stops.map(s=>lineOf(s.properties.line).properties.name))].join(' and ')))
-      if(KIND[n.stops[0].properties.kind]) box.append(el('span',KIND[n.stops[0].properties.kind]))
-      for(const e of edges) if(e.walk&&(e.a===n||e.b===n)){ const o=(e.a===n?e.b:e.a).stops[0]; box.append(el('span',`Walk ${e.walk} m to ${o.properties.name} for ${(e.a===n?e.b:e.a).stops.map(x=>lineOf(x.properties.line).properties.name).join(' and ')}`)) }
-      if(codes.length) box.append(...busList(codes)); box.append(go('Transport here in Google Maps',gPlace(q)))
-      L.popup({offset:[0,-8]}).setLatLng(at(n.xy)).setContent(box).openOn(plan2)
-    }
-    m.on('click',open)
+    const {change,name,gap,label:best,g}=n, seen=g.stops.some(s=>shown(s.l))
+    if(seen){ const t=el('span',name,{className:change?'big':''}); t.style.transform=`rotate(${best.deg}deg) translateX(${best.way>0?gap+'px':`calc(-100% - ${gap}px)`})`; sign(n.xy,t) }
+    const m=L.marker(at(n.xy),{title:name,alt:name,icon:mark(g)}).addTo(signs); m.getElement().style.setProperty('--c',g.stops[0].l.color); m.getElement().classList.toggle('dim',!seen)
+    n.open=()=>L.popup({offset:[0,-8],maxHeight:Math.max(150,plan2.getSize().y-150),autoPanPaddingTopLeft:[10,innerWidth<=900?136:76]}).setLatLng(at(n.xy)).setContent(sheet(g)).openOn(plan2)
+    m.on('click',n.open)
   }
-  const row=(css,t)=>{ const a=el('span',''), i=el('i',''); i.className='l'; i.style.cssText=css; a.append(i,t); return a }
-  const under=edges.flatMap(e=>e.ls||[]).find(x=>x.under)
-  $('lineKey').replaceChildren(...lines().map(l=>row('border-color:'+l.properties.color,l.properties.name)),...net.features.some(f=>['reopen','first'].includes(f.properties.kind))?[row('background:#ffd23f;border:3px solid #14181d;border-radius:50%;width:16px;height:16px;margin:0 3px','Closed or without passenger trains today')]:[],...edges.some(e=>e.walk)?[row('border-top-style:dotted;border-color:#14181d','Short walk between stations')]:[],...under?[row('border-top-style:dashed;border-color:'+under.l.properties.color,'Underground')]:[])
-  return nodes
+  replan()
 }
-$('metro').onclick=()=>{
-  stopMode(); planOn=!planOn; $('metro').setAttribute('aria-pressed',planOn); $('plan').hidden=!planOn; document.body.classList.toggle('showing-plan',planOn)
-  if(planOn){
-    const box=L.latLngBounds(drawPlan().map(n=>[n.xy[1],n.xy[0]])); plan2.invalidateSize()
-    plan2.setView(box.getCenter(),Math.max(-1.25,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(120,60)))),{animate:false}); drawPlan()
-  } else map.invalidateSize()
+let planPath=()=>[]
+function look(on){
+  planOn=on; $('metro').setAttribute('aria-pressed',on); $('street').setAttribute('aria-pressed',!on); $('plan').hidden=!on; document.body.classList.toggle('showing-plan',on)
+  $('more').style.transition='none'; fold(on); $('more').offsetHeight; $('more').style.transition=''      // the diagram needs the height, so fold the list at once
+  if(on){ drawPlan(); plan2.invalidateSize({pan:false}); const box=L.latLngBounds(chart.nodes.map(n=>flat(n.xy))); const z=Math.max(innerWidth<=900?-1.25:-1.5,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(120,110)))); plan2.setView(plan2.unproject(plan2.project(box.getCenter(),z).subtract([0,28]),z),z,{animate:false}); drawPlan() } else { map.invalidateSize(); render() }
+  key()
 }
+map.on('zoomend',()=>{ map.getContainer().classList.toggle('zoomed-out',map.getZoom()<12.5); if(net) drawDoors() })
 
-/* ---- modes ---- */
-const HELP={add:'Tap the selected line where the new stop should go.',draw:'Tap to place corners, then press Done.',bend:'Drag the handles to bend the line, then press Done.'}
-const LABEL={add:'Add stop',draw:'New line',bend:'Bend line'}
-function start(m){
-  if(mode===m) return finish()
-  stopMode(); mode=m; say(HELP[m]); $(m).setAttribute('aria-pressed',true); if(m!=='add') $(m).textContent='Done'
-  if(m==='draw') map.pm.enableDraw('Line',{snappable:true,snapDistance:15,finishOn:null,tooltips:false})
-  if(m==='bend'){ bending=lineOf(sel); drawn.eachLayer(x=>x instanceof L.Marker&&x.setOpacity(.25)); bending.path.pm.enable({allowSelfIntersection:true}) }
-}
-function finish(){                                     // keep the work, then leave the mode
-  if(mode==='draw'){
-    if((map.pm.Draw.Line._layer?.getLatLngs().length||0)<2) return say('A line needs at least two corners.')
-    return map.pm.Draw.Line._finishShape()             // fires pm:create below
-  }
-  if(mode==='bend'){
-    const l=bending, c=l.path.getLatLngs().map(round), st=stopsOf(l); stopMode()
-    return change(()=>{ l.geometry.coordinates=c; for(const s of st) s.geometry.coordinates=anchor(c,s.geometry.coordinates) })
-  }
-  stopMode()
-}
-function stopMode(){
-  if(!mode) return
-  const m=mode; mode=''; say(''); $(m).setAttribute('aria-pressed',false); $(m).textContent=LABEL[m]
-  if(m==='draw') map.pm.disableDraw()
-  if(m==='bend'){ bending.path.pm.disable(); bending=null; render() }
-}
-map.on('pm:create',e=>{
-  const c=e.layer.getLatLngs().map(round).filter((p,i,a)=>!i||p[0]!==a[i-1][0]||p[1]!==a[i-1][1]); e.layer.remove(); stopMode()
-  if(c.length<2) return
-  let n=lines().length+1; while(lineOf('L'+n)) n++
-  change(()=>{
-    sel='L'+n
-    net.features.push({type:'Feature',properties:{id:sel,name:'Line '+n,color:COLORS[n%COLORS.length],status:'mine'},geometry:{type:'LineString',coordinates:c}},
-      ...[c[0],c.at(-1)].map((p,i)=>({type:'Feature',properties:{line:sel,name:i?'End':'Start'},geometry:{type:'Point',coordinates:[...p]}})))
-  })
-})
-map.on('click',e=>{
-  if(mode!=='add') return
-  const l=lineOf(sel), c=l.geometry.coordinates.map(p=>[...p]), v=anchor(c,round(e.latlng))
-  if(map.latLngToContainerPoint(ll(v)).distanceTo(e.containerPoint)>40) return say('Tap closer to the selected line.')
-  if(stopsOf(l).some(s=>metres(s.geometry.coordinates,v)<50)) return say('There is already a stop here.')
-  stopMode()
-  change(()=>{ l.geometry.coordinates=c; net.features.push({type:'Feature',properties:{line:sel,name:'New stop'},geometry:{type:'Point',coordinates:v}}) })
-  net.features.at(-1).open()
-})
-map.on('zoomend',()=>map.getContainer().classList.toggle('zoomed-out',map.getZoom()<12.5))
-addEventListener('keydown',e=>{ if(e.key==='Escape') stopMode() })
-
-/* ---- buttons ---- */
-for(const m of ['add','draw','bend']) $(m).onclick=()=>start(m)
-$('walk').onclick=()=>{ stopMode(); walk=!walk; $('walk').setAttribute('aria-pressed',walk); render() }
-$('lines').onclick=()=>{ const on=$('lines').getAttribute('aria-pressed')!=='true'; $('lines').setAttribute('aria-pressed',on); on?transit.addTo(map):transit.remove(); showStops(); key() }
-$('info').onclick=()=>{ stopMode(); $('guide').showModal() }
-$('layer').onchange=()=>{ paint(); key() }
-$('undo').onclick=()=>{ stopMode(); if(past.length){ net=JSON.parse(past.pop()); store(); render() } }
-$('reset').onclick=()=>$('sure').showModal()
-$('yes').onclick=()=>{ $('sure').close(); stopMode(); change(()=>net=JSON.parse(plan)); try{localStorage.removeItem(KEY)}catch{} }
-$('export').onclick=()=>{
-  stopMode(); const t=JSON.stringify(net,null,1); $('json').value=t; $('copy').textContent='Copy'
-  if(self===top){ URL.revokeObjectURL($('save').href); $('save').href=URL.createObjectURL(new Blob([t],{type:'application/geo+json'})); $('save').hidden=false }  // framed previews block downloads
-  $('out').showModal()
-}
-$('copy').onclick=async()=>{ try{await navigator.clipboard.writeText($('json').value);$('copy').textContent='Copied'}catch{$('json').select();$('copy').textContent='Selected, now copy it'} }
-$('import').onclick=()=>$('file').click()
-$('file').onchange=async()=>{
-  const f=$('file').files[0]; $('file').value=''; if(!f) return
-  stopMode()
-  try{ const n=check(JSON.parse(await f.text())); change(()=>net=n); say('') }
-  catch(e){ say('Could not load the file. '+(e instanceof SyntaxError?'It is not valid JSON.':e.message)) }
-}
+/* ---- controls: everything here only changes what you see ---- */
+$('metro').onclick=()=>look(true); $('street').onclick=()=>look(false)
+for(const b of $('sys').children) b.onclick=()=>{ system=b.textContent; filter(); if(!shown(lineOf(sel))) sel=lines().find(shown).id; render(); if(planOn) drawPlan() }
+const card=on=>{ $('card').classList.toggle('shut',!on); $('layers').setAttribute('aria-expanded',on) }
+$('layers').onclick=()=>card($('card').classList.contains('shut'))
+map.on('mousedown',()=>card(false))
+const fold=on=>{ document.body.classList.toggle('folded',on); $('fold').setAttribute('aria-expanded',!on); $('more').firstElementChild.inert=on; setTimeout(()=>{ map.invalidateSize({pan:false}); plan2?.invalidateSize({pan:false}); nameStreets() },calm?0:300) }
+$('fold').onclick=()=>fold(!document.body.classList.contains('folded'))
+const drawer=on=>{ on?$('drawer').showModal():$('drawer').close() }
+$('drawer').addEventListener('close',()=>{ document.body.classList.remove('open-menu'); $('menu').setAttribute('aria-expanded',false) })
+$('menu').onclick=()=>{ document.body.classList.add('open-menu'); $('menu').setAttribute('aria-expanded',true); drawer(true) }
+$('shut').onclick=()=>drawer(false)
+$('drawer').onclick=e=>{ if(e.target===$('drawer')&&e.clientX>$('drawer').getBoundingClientRect().right) drawer(false) }
+$('go').onclick=()=>$('intro').close(); $('why').onclick=()=>{ $('intro').close(); $('menu').click() }
+$('again').onclick=()=>{ drawer(false); $('intro').showModal() }
+addEventListener('keydown',e=>{ if(e.key==='Escape') card(false) })
+$('walk').onchange=()=>drawLines(); $('doors').onchange=()=>{ drawDoors(); key() }
+$('buses').onchange=()=>{ $('buses').checked?transit.addTo(map):transit.remove(); showStops(); key() }
+for(const r of document.getElementsByName('layer')) r.onchange=()=>{ paint(); key() }
+const layer=()=>document.querySelector('[name=layer]:checked').value
+if(calm) $('trains').checked=false
 
 /* ---- data layers ---- */
 const canvas=L.canvas({pane:'transit',tolerance:6}), shade=L.layerGroup().addTo(map)
@@ -672,7 +655,6 @@ const busesNear=p=>[...new Set(points.filter(f=>f.properties.r&&metres(f.geometr
 function describe(f,x){
   const p=f.properties, c=f.geometry.coordinates; x.bindTooltip(el('span',p.name),{sticky:true})
   x.on('click',e=>{
-    if(mode) return
     L.DomEvent.stop(e); const box=el('div','',{className:'pop'}); box.append(el('b',p.name)); if(p.info) box.append(el('span',p.info))
     if(f.geometry.type==='Point') box.append(...busList(p.r||[]),go('See it in Google Maps',gPlace(c)))
     else if(p.code){ box.append(el('span',p.a+' and '+p.b),el('span',p.hours)); if(p.live) box.append(go('See live buses',live(p.live))); box.append(go('Plan this trip in Google Maps',gTrip(town(p.a),town(p.b)))) }
@@ -680,69 +662,72 @@ function describe(f,x){
     L.popup().setLatLng(e.latlng).setContent(box).openOn(map)
   })
 }
-const transit=L.geoJSON(null,{pmIgnore:true,pane:'transit',renderer:canvas,onEachFeature:describe,
+const transit=L.geoJSON(null,{pane:'transit',renderer:canvas,onEachFeature:describe,
   style:f=>{const [color,weight,dashArray]=KINDS[f.properties.kind];return {color:f.properties.color||color,weight,dashArray,opacity:.85}}})
 const stops=L.geoJSON(null,{onEachFeature:describe,
-  pointToLayer:(f,at)=>{const t=f.properties.kind==='terminal';const on=f.properties.r;return L.circleMarker(at,{pmIgnore:true,pane:'transit',renderer:canvas,radius:t?7:on?4:2.5,color:t?'#fff':on?KINDS.bus[0]:'#8a949c',weight:2,fillColor:t?KINDS.bus[0]:'#fff',fillOpacity:1})}})
+  pointToLayer:(f,at)=>{const t=f.properties.kind==='terminal';const on=f.properties.r;return L.circleMarker(at,{pane:'transit',renderer:canvas,radius:t?7:on?4:2.5,color:t?'#fff':on?KINDS.bus[0]:'#8a949c',weight:2,fillColor:t?KINDS.bus[0]:'#fff',fillOpacity:1})}})
 /** About 1,000 stops, so they wait until there is room for them. */
-function showStops(){ $('lines').getAttribute('aria-pressed')==='true'&&map.getZoom()>=13.5?stops.addTo(map):stops.remove() }
+function showStops(){ $('buses').checked&&map.getZoom()>=13.5?stops.addTo(map):stops.remove() }
 map.on('zoomend',showStops)
-let close=false; map.on('zoomend',()=>{ const c=map.getZoom()>=15.5; if(c!==close){ close=c; if($('layer').value==='rail') paint() } })
+let close=false; map.on('zoomend',()=>{ const c=map.getZoom()>=15.5; if(c!==close){ close=c; if(layer()==='rail') paint() } })
 let rail
 const NEAR=[['#b00020','Building up to 6 m from the track'],['#f08a24','Building 6 to 15 m from the track']]
 function paint(){
-  shade.clearLayers(); const y=LAYERS[$('layer').value]
-  if($('layer').value==='rail'){
+  shade.clearLayers(); const y=LAYERS[layer()]
+  if(layer()==='rail'){
     if(!rail){ say('Loading the buildings'); get('rail.json').then(t=>{ rail=JSON.parse(t); say(''); paint() }).catch(()=>say('The buildings did not load. Choose the layer again to retry.')); return }
     const r=L.canvas({pane:'transit'})
     const wide=map.getZoom()<15.5?20:1.5              // from far away a wide edge shows beside the line
-    for(const [far,ring] of [...rail.buildings].sort((a,b)=>b[0]-a[0])) L.polygon(ring.map(ll),{renderer:r,color:NEAR[far][0],opacity:wide>2?.5:1,weight:wide,fillOpacity:.6,interactive:false,pmIgnore:true}).addTo(shade)
-    for(const c of rail.closed) L.circleMarker(ll(c.at),{pane:'transit',radius:8,color:'#14181d',weight:3,dashArray:'3 4',fillColor:'#fff',fillOpacity:1,pmIgnore:true}).bindPopup(()=>{ const b=el('div','',{className:'pop'}); b.append(el('b',c.name),el('span',c.why)); return b }).bindTooltip(c.name+', closed').addTo(shade)
+    for(const [far,ring] of [...rail.buildings].sort((a,b)=>b[0]-a[0])) L.polygon(ring.map(ll),{renderer:r,color:NEAR[far][0],opacity:wide>2?.5:1,weight:wide,fillOpacity:.6,interactive:false}).addTo(shade)
+    for(const c of rail.closed) L.circleMarker(ll(c.at),{pane:'transit',radius:8,color:'#14181d',weight:3,dashArray:'3 4',fillColor:'#fff',fillOpacity:1}).bindPopup(()=>{ const b=el('div','',{className:'pop'}); b.append(el('b',c.name),el('span',c.why)); return b }).bindTooltip(c.name+', closed').addTo(shade)
   }
   if(!y) return
-  if($('layer').value==='build'){
-    for(const pts of Object.values(build)){
-      const run=pts.map(b=>y.at.filter(v=>b[3]>=v).length); let a=0
-      for(let i=1;i<=run.length;i++) if(i===run.length||run[i]!==run[a]){ L.polyline(pts.slice(a,i+1).map(ll),{pane:'transit',color:RAMP[run[a]],weight:17,lineCap:'butt',interactive:false,pmIgnore:true}).addTo(shade); a=i }
-    }
-    return
-  }
   const w=125/KX, h=125/KY, r=L.canvas({pane:'cells'})
   for(const c of cells){
     const n=y.at.filter(v=>y.down?c[y.i]<v:c[y.i]>=v).length
-    L.rectangle([[c[1]-h,c[0]-w],[c[1]+h,c[0]+w]],{renderer:r,stroke:false,fillColor:RAMP[n],fillOpacity:.55,interactive:false,pmIgnore:true}).addTo(shade)
+    L.rectangle([[c[1]-h,c[0]-w],[c[1]+h,c[0]+w]],{renderer:r,stroke:false,fillColor:RAMP[n],fillOpacity:.55,interactive:false}).addTo(shade)
   }
 }
 function key(){
-  const y=LAYERS[$('layer').value], out=[], row=(css,line,t)=>{const a=el('span',''),i=el('i','');i.className=line?'l':'';i.style.cssText=css;a.append(i,t);return a}
-  if($('layer').value==='rail') out.push(...NEAR.map(([c,t])=>row('background:'+c,false,t)),row('border:2px dashed #14181d;border-radius:50%;width:16px;height:16px;margin:0 3px',false,'Closed halt, left closed'))
-  if(y){ out.push(el('b',y.title)); const g=el('div','',{className:'ramp'}); g.append(...y.names.map((t,i)=>row('background:'+RAMP[i],false,t))); out.push(g) }
-  if($('lines').getAttribute('aria-pressed')==='true') for(const [c,,d,t] of Object.values(KINDS)) out.push(row(`border-color:${c};border-top-style:${d?'dashed':'solid'}`,true,t))
-  if(out.length) out.push(row('border-color:#33363a;border-top-style:dashed',true,'Existing railway'))
+  const y=LAYERS[layer()], out=[], row=(css,line,t)=>{const a=el('span',''),i=el('i','');i.className=line?'l':'';i.style.cssText=css;a.append(i,t);return a}
+  if(!planOn){
+    if(layer()==='rail') out.push(...NEAR.map(([c,t])=>row('background:'+c,false,t)),row('border:2px dashed #14181d;border-radius:50%;width:16px;height:16px;margin:0 3px',false,'Closed halt, left closed'))
+    if(y){ out.push(el('b',y.title)); const g=el('div','',{className:'ramp'}); g.append(...y.names.map((t,i)=>row('background:'+RAMP[i],false,t))); out.push(g) }
+    if($('buses').checked) for(const [c,,d,t] of Object.values(KINDS)) out.push(row(`border-color:${c};border-top-style:${d?'dashed':'solid'}`,true,t))
+  }
+  if(planOn||!out.length) out.push(row('height:8px;background:repeating-linear-gradient(90deg,#fff 0 5px,transparent 5px 9px) 0 3px/100% 2px no-repeat #0067c0',false,'Underground'),...planOn?[row('height:9px;border:solid #14181d;border-width:3px 0;background:#fff;border-radius:0',false,'Bridge or passage to another system')]:[row('border-color:#14181d',true,'Covered bridge'),row('border-color:#14181d;border-top-style:dashed',true,'Underground passage')],row('background:#14181d;width:14px;height:14px;margin:0 4px;border-radius:3px',false,'No passenger trains today'))
   $('key').replaceChildren(...out)
 }
 
+/* ---- menu lists ---- */
+function lists(){
+  $('linelist').replaceChildren(...Object.keys(ABOUT).flatMap(s=>[el('h3',s),el('p',ABOUT[s][0].toUpperCase()+ABOUT[s].slice(1)+'.'),...lines().filter(l=>l.system===s).map(l=>{ const b=el('button','',{onclick(){ drawer(false); look(false); choose(l.id) }}), t=el('span',l.name+', '+kmText(len(l.c))); t.append(el('small',l.note)); b.append(badge(l),t); return b })]))
+  const fresh=lines().filter(l=>built(l)), dug=fresh.reduce((a,l)=>a+under(l),0), all=fresh.reduce((a,l)=>a+built(l),0)
+  $('price').textContent=`Rough cost of the ${kmText(all)} of new track, ${kmText(dug)} of it underground: about Rp${Math.round(fresh.reduce((a,l)=>a+cost(l),0))} trillion. This uses Rp${TRILLION.up} trillion per km elevated, from the west to east study, and Rp${TRILLION.under} trillion per km underground, from MRT Jakarta phase 2A. Trains, land and the walkways are extra.`
+  $('changes').replaceChildren(...[...net.stations.values()].filter(g=>g.change).map(g=>el('li',`${g.name}: ${g.stops.map(s=>s.l.name).join(', ')} in one station`)),...net.links.map(k=>el('li',`${k.a} to ${k.b}: ${way(k).toLowerCase()}, ${ten(k.m)}`)))
+  const none=[...net.stations.values()].filter(g=>!g.doors.length).map(g=>g.name)
+  $('reach').textContent=`${net.places.length} buildings are connected to ${net.stations.size-none.length} of ${net.stations.size} stations.`+(none.length?` ${none.join(' and ')} ${none.length>1?'have':'has'} no mapped building of this kind nearby.`:'')+' Choose a station to see its connections.'
+  $('doorlist').replaceChildren(...[...net.stations.values()].filter(g=>g.doors.length).sort((a,b)=>a.name.localeCompare(b.name)).map(g=>{ const b=el('button','',{onclick(){ drawer(false); look(false); visit(g) }}), t=el('span',g.name); t.append(el('small',g.doors.map(d=>d.name).join(', '))); b.append(badge(g.stops[0].l),t); return b }))
+}
+
 /* ---- load ---- */
-const fit=()=>{ map.invalidateSize(); map.fitBounds(L.latLngBounds(lineOf(sel).geometry.coordinates.map(ll)),{padding:[20,20]}) }     // the panel height changes with its content
+const fit=move=>{ map.invalidateSize({pan:false}); const b=L.latLngBounds(lineOf(sel).c.map(ll)), o={paddingTopLeft:[24,innerWidth<=900?140:80],paddingBottomRight:[40,24],duration:.9}; move&&!calm?map.flyToBounds(b,o):map.fitBounds(b,{...o,animate:false}) }
 const get=f=>fetch(f).then(r=>r.ok?r.text():Promise.reject(Error(r.status)))
 const streets=async()=>{                              // 4 MB, so show how much has arrived
   const r=await fetch('city.json'); if(!r.ok) throw Error(r.status)
   const read=r.body.getReader(), bits=[]; let got=0
-  for(let x;!(x=await read.read()).done;){ bits.push(x.value); got+=x.value.length; if(!mode&&net) say(`Loading the streets, ${(got/1e6).toFixed(1)} MB`) }
-  unpack(JSON.parse(await new Blob(bits).text())); new Streets({tileSize:GRID,maxZoom:19}).addTo(map); nameStreets(); if(!mode) say('')
+  for(let x;!(x=await read.read()).done;){ bits.push(x.value); got+=x.value.length; if(net) say(`Loading the streets, ${(got/1e6).toFixed(1)} MB`) }
+  unpack(JSON.parse(await new Blob(bits).text())); new Streets({tileSize:GRID,maxZoom:19}).addTo(map); nameStreets(); say('')
 }
 streets().catch(()=>say('The streets did not load. Reload the page to try again.'))
-get('build.json').then(t=>{build=JSON.parse(t).lines;paint()}).catch(()=>{})
 get('transit.geojson').then(t=>{ const all=JSON.parse(t).features, point=f=>f.geometry.type==='Point'; points=all.filter(point); routes=new Map(all.filter(f=>f.properties.code).map(f=>[f.properties.code,f.properties]))
   transit.addData(all.filter(f=>!point(f))); stops.addData(points)
-  $('routes').replaceChildren(...[...routes.values()].map(p=>{ const t=el('tr',''), c=el('td',''); if(p.live) c.append(go('Live',live(p.live)),' '); c.append(go('Google Maps',gTrip(town(p.a),town(p.b)))); t.append(el('td',p.name),el('td',p.a+' and '+p.b),el('td',p.hours),c); return t })) }).catch(()=>{$('lines').disabled=true})
-get('cells.json').then(t=>{cells=JSON.parse(t).cells;if(net){render();fit()}}).catch(()=>{$('layer').disabled=true})
-get('network.geojson').then(t=>{
-  plan=JSON.stringify(check(JSON.parse(t))); net=JSON.parse(plan); say('')
-  try{ const s=localStorage.getItem(KEY); if(s){ net=check(JSON.parse(s)); say('Showing your saved edits. Reset loads the suggested network.'); setTimeout(()=>mode||say(''),8000) } }catch{ net=JSON.parse(plan) }
-  sel=lineOf('URTS')?'URTS':lines()[0].properties.id
-  render(); fit()
-}).catch(()=>say('The network file did not load. Open this page from GitHub Pages or a local server, not as a file.'))
+  $('routes').replaceChildren(...[...routes.values()].map(p=>{ const t=el('tr',''), c=el('td',''); if(p.live) c.append(go('Live',live(p.live)),' '); c.append(go('Google Maps',gTrip(town(p.a),town(p.b)))); t.append(el('td',p.name),el('td',p.a+' and '+p.b),el('td',p.hours),c); return t })) }).catch(()=>{$('buses').disabled=true})
+get('cells.json').then(t=>{cells=JSON.parse(t).cells;if(net)render()}).catch(()=>{for(const r of document.getElementsByName('layer')) if(['people','walk','bus'].includes(r.value)) r.disabled=true})
+get('network.geojson').then(t=>{ load(JSON.parse(t)); say(''); render(); fit(); key(); lists(); trainsOn(map,()=>lines().map(l=>({l,km:len(l.c)/1000,pts:l.c.map(ll)})))() })
+  .catch(()=>say('The network file did not load. Open this page from the website or a local server, not as a file.'))
+let seen; try{ seen=localStorage.getItem('subcon-seen'); localStorage.setItem('subcon-seen','1'); localStorage.removeItem('surabaya-metro-v1') }catch{}
+if(!seen) $('intro').showModal()
 }
 </script>
 </body>
