@@ -35,10 +35,10 @@ h1{font-size:22px;line-height:1.1;font-weight:800;margin:0}
   <div id="tools" role="toolbar" aria-label="Map tools">
     <button id="metro" aria-pressed="false">Metro view</button>
     <select id="layer" aria-label="Map layer">
-      <option value="">No layer</option><option value="people">People per km²</option><option value="walk">Hard to walk</option><option value="bus">Far from a bus stop</option><option value="build">Elevated or underground</option>
+      <option value="">No layer</option><option value="people">People per km²</option><option value="walk">Hard to walk</option><option value="bus">Far from a bus stop</option><option value="build">Elevated or underground</option><option value="rail">Buildings near the tracks</option>
     </select>
     <button id="lines" aria-pressed="false">Buses, BRT, ideas</button>
-    <button id="info">Bus and BRT guide</button>
+    <button id="info">Guide</button>
     <button id="add" aria-pressed="false">Add stop</button>
     <button id="draw" aria-pressed="false">New line</button>
     <button id="bend" aria-pressed="false">Bend line</button>
@@ -61,6 +61,7 @@ main{position:relative}
 .stop.fixed i{border-radius:3px;width:16px;height:16px;border-width:4px}
 .stop.change i{width:26px;height:26px;border:4px solid var(--ink);box-shadow:0 0 0 2px #fff}
 #plan{position:absolute;inset:0;z-index:950;background:#fbfaf6;font:inherit}
+.stop.reopen i,.stop.first i{background:#ffd23f}
 main #lineKey{z-index:960;font-size:16px;font-weight:700}
 .showing-plan #tools>:not(#metro,#info),.showing-plan #panel,.showing-plan #key,body:not(.showing-plan) #lineKey{display:none}
 .sign{position:relative;white-space:nowrap;font:700 15px/1 Overpass,sans-serif;color:var(--ink)}
@@ -118,6 +119,7 @@ main #lineKey{z-index:960;font-size:16px;font-weight:700}
 #strip button::before{content:"";position:absolute;left:0;top:0;width:20px;height:20px;border-radius:50%;background:var(--line);border:5px solid var(--on)}
 #strip small{display:block;font-weight:400;font-size:13px;margin-top:2px}
 @media(max-width:600px){
+  main #lineKey{font-size:13px;padding:6px 8px 4px} main #lineKey i{width:16px}
   h1{font-size:18px} header{padding:4px 12px} #panel{padding:4px 0 8px} #sum{margin-top:4px} #sum .note{display:none} #strip{padding-top:24px}
   .stop i{width:15px;height:15px;border-width:4px}
 }
@@ -145,7 +147,8 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
 
 <dialog id="guide" aria-labelledby="gt">
   <form method="dialog">
-    <h2 id="gt" tabindex="-1" autofocus style="outline:0">Buses and BRT in Surabaya</h2>
+    <h2 id="gt" tabindex="-1" autofocus style="outline:0">Guide to the map</h2>
+    <h3>Buses and BRT in Surabaya</h3>
     <p>Surabaya has city buses but no true BRT yet. Today's buses share the road with other traffic. The BRT below is a plan, checked in December 2026.</p>
     <h3>Planned BRT Surabaya Raya</h3>
     <ul>
@@ -160,7 +163,29 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
     <h3>Services running now</h3>
     <p>City fares are Rp5,000, or Rp2,500 for students. Routes and hours are from Klacak, a live tracker made by DoubleA4, as of December 2026. <b>Live</b> shows where the buses are now. Google Maps may not list every route.</p>
     <div class="scroll"><table><thead><tr><th>Route</th><th>Between</th><th>Hours</th><th>Check</th></tr></thead><tbody id="routes"></tbody></table></div>
-    <p><small>Sources: <a href="https://klacak.id/" target="_blank" rel="noopener">Klacak</a>, <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Wikipedia on Trans Jatim</a>.</small></p>
+    <h3>Using every railway track</h3>
+    <p>On this map every running line in the city has at least one stop. The five services on existing track are an idea, not an official plan. Phase 2 of the SRRL plan covers the lines to Lamongan, Gresik and Mojokerto.</p>
+    <ul>
+      <li><b>Reopen first:</b> Ngagel, Margorejo and Jemursari. They closed in February 2021, and none of them sits too close to its neighbours.</li>
+      <li><b>Leave closed for now:</b> Kertomenanggal. It is only 1.3 km from both Jemursari and Waru, in an area with about 9,000 people per km².</li>
+      <li><b>Open to passengers:</b> Sidotopo, Benteng, Mesigit and Kalimas. The tracks are used by freight and depot trains today, so passenger trains need free slots, platforms and safe crossings.</li>
+      <li><b>Strongest case:</b> the North-east line. Up to 39,000 people per km² live beside it, and many are more than 800 m from a bus.</li>
+      <li><b>Weakest case:</b> Romokalisari on the Gresik branch, with about 1,800 residents in walking distance. It is there so the track has its own stop.</li>
+    </ul>
+    <h3>Buildings close to the tracks</h3>
+    <p>Choose the layer <b>Buildings near the tracks</b>. It shows about 2,300 buildings up to 6 m from a running track and 3,800 more up to 15 m, with roughly 22,000 residents in all. Indonesian rules keep at least 6 m beside the track bed for the railway and a further 9 m under control. The distances here start at the centre of the mapped track, so the legal strips reach further out.</p>
+    <div class="scroll"><table><thead><tr><th>Neighbourhood</th><th>Up to 6 m</th><th>6 to 15 m</th><th>Residents, estimate</th></tr></thead><tbody><tr><td>Jepara</td><td>226</td><td>115</td><td>1,200</td></tr><tr><td>Tambakrejo</td><td>199</td><td>229</td><td>1,600</td></tr><tr><td>Kapasari</td><td>168</td><td>176</td><td>1,100</td></tr><tr><td>Perak Timur</td><td>167</td><td>163</td><td>1,500</td></tr><tr><td>Ngagel</td><td>164</td><td>176</td><td>900</td></tr><tr><td>Kemayoran</td><td>137</td><td>93</td><td>900</td></tr><tr><td>Krembangan Selatan</td><td>131</td><td>127</td><td>700</td></tr><tr><td>Kapasan</td><td>113</td><td>97</td><td>900</td></tr><tr><td>Asemrowo</td><td>107</td><td>298</td><td>1,100</td></tr><tr><td>Sidotopo</td><td>105</td><td>129</td><td>1,600</td></tr></tbody></table></div>
+    <p>Suggestions for the people who live there:</p>
+    <ul>
+      <li><b>Count first.</b> Survey every household with the residents, including tenants and people without land papers, and publish a cut-off date.</li>
+      <li><b>Up to 6 m, move with a new home ready.</b> Offer a flat or house in the same district, close to school, work and a station. Pay for the building and the move before anyone leaves.</li>
+      <li><b>6 to 15 m, check each building.</b> Keep the ones that are safe and lawful, add a fence, noise walls and safe crossings, and stop new building. Move only those the double track or a station needs.</li>
+      <li><b>Build homes at the stations.</b> Put low-rent flats on railway land near Sidotopo, Pasar Turi and Ngagel, with first choice for the families who move.</li>
+      <li><b>Start where trains return first.</b> Ngagel and Pacar Keling on the SRRL, then the North-east line.</li>
+    </ul>
+    <p><small>The outlines come partly from aerial images. They do not show who owns a building, whether it is legal or whether anyone lives in it. Resident numbers share out a population grid by floor area. Check on site before any decision.</small></p>
+    <p><small>Railway sources: <a href="https://jdih.kemenkeu.go.id/api/download/fulltext/2009/56TAHUN2009PP.htm" target="_blank" rel="noopener">PP 56/2009 on railways</a>, <a href="https://www.kompas.id/baca/english/2023/12/14/en-revitalisasi-lima-stasiun-untuk-surabaya-regional-railway-line" target="_blank" rel="noopener">Kompas on the SRRL phases</a>, <a href="https://en.wikipedia.org/wiki/Ngagel_railway_station" target="_blank" rel="noopener">Wikipedia on the closed halts</a>, <a href="https://documents1.worldbank.org/curated/en/294331530217033360/ESF-Guidance-Note-5-Land-Acquisition-Restrictions-on-Land-Use-and-Involuntary-Resettlement-English.pdf" target="_blank" rel="noopener">World Bank guidance on resettlement</a> and <a href="https://docs.overturemaps.org/attribution/" target="_blank" rel="noopener">Overture Maps</a> for the buildings.</small></p>
+    <p><small>Bus sources: <a href="https://klacak.id/" target="_blank" rel="noopener">Klacak</a>, <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Wikipedia on Trans Jatim</a>.</small></p>
     <div class="row"><button value="close">Close</button></div>
   </form>
 </dialog>
@@ -222,7 +247,8 @@ const stopsOf=l=>net.features.filter(f=>f.geometry.type==='Point'&&f.properties.
 const ll=p=>L.latLng(p[1],p[0]), metres=(a,b)=>ll(a).distanceTo(ll(b))
 const len=c=>c.reduce((s,p,i)=>i?s+metres(c[i-1],p):0,0)
 const round=p=>[+p.lng.toFixed(5),+p.lat.toFixed(5)]
-const official=l=>l.properties.status==='official'
+const real=l=>['official','track'].includes(l.properties.status), core=l=>l.properties.status==='official'     // real track stays put; only the SRRL plan cannot be renamed or deleted
+const KIND={reopen:'Closed in 2021, worth reopening',first:'Station without passenger trains today',new:'New stop on existing track'}
 
 /** Closest point of a line to p, inserted as a vertex when it is not one yet. */
 function anchor(c,p){
@@ -392,33 +418,34 @@ function render(){
     b.setAttribute('aria-pressed',x.properties.id===sel); return b }))
   const span=st.length>1?len(c.slice(at(c,st[0].geometry.coordinates),at(c,st.at(-1).geometry.coordinates)+1)):0
   $('sum').replaceChildren(el('b',kmText(len(c))),el('span',`${st.length} stops`+(span?`, ${kmText(span/(st.length-1))} apart on average`:'')))
-  if(!official(l)) $('sum').append(el('span','about Rp'+cost(l).toFixed(1)+' trillion to build'))
+  $('sum').append(el('span',real(l)?'on existing track':'about Rp'+cost(l).toFixed(1)+' trillion to build'))
   if(p.note) $('sum').append(el('span',p.note,{className:'note'}))
-  if(!official(l)) $('sum').append(el('button','Rename',{onclick:()=>renameLine(l)}))
-  if(!official(l)&&lines().length>1) $('sum').append(el('button','Delete line',{onclick(){stopMode();change(()=>net.features=net.features.filter(f=>f!==l&&f.properties.line!==p.id))}}))
+  if(!core(l)) $('sum').append(el('button','Rename',{onclick:()=>renameLine(l)}))
+  if(!core(l)&&lines().length>1) $('sum').append(el('button','Delete line',{onclick(){stopMode();change(()=>net.features=net.features.filter(f=>f!==l&&f.properties.line!==p.id))}}))
   $('strip').replaceChildren(...st.map((s,i)=>{
     const li=el('li',''), q=s.geometry.coordinates, b=el('button',s.properties.name,{onclick(){ map.setView(ll(q),Math.max(map.getZoom(),14),{animate:false});s.open?.()}})
     for(const o of net.features) if(o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,q)<=TRANSFER)
       b.append(el('small',metres(o.geometry.coordinates,q)<SHARE?'Change here for '+lineOf(o.properties.line).properties.name.split(' ')[0]:`${lineOf(o.properties.line).properties.name.split(' ')[0]} at ${o.properties.name}, ${Math.round(metres(o.geometry.coordinates,q)/10)*10} m`))
-    if(cells.length&&!official(l)) b.append(el('small','about '+(Math.round(around(q).walk/100)*100).toLocaleString('en-US')+' residents'))
+    const people=around(q).walk; if(people>50) b.append(el('small','about '+(Math.round(people/100)*100).toLocaleString('en-US')+' residents'))
+    if(KIND[s.properties.kind]) b.append(el('small',KIND[s.properties.kind]))
     if(st[i+1]){
       const part=c.slice(at(c,q),at(c,st[i+1].geometry.coordinates)+1), gap=len(part), e=el('em',kmText(gap)+(s.properties.next==='under'?', under':''))
-      if(cells.length&&!official(l)){
-        const [,lo,hi]=RULE.find(r=>around(middle(part)).density>=r[0])
+      const {density}=around(middle(part)); if(density>1000){   // outside the area with resident numbers there is nothing to judge
+        const [,lo,hi]=RULE.find(r=>density>=r[0])
         if(gap<lo*.93){e.className='near';e.textContent+=', too close'} else if(gap>hi*1.07){e.className='far';e.textContent+=', too far'}
       }
       li.append(e)
     }
     li.append(b); return li }))
   $('undo').disabled=!past.length; map.invalidateSize({pan:false})
-  $('bend').disabled=official(l)
+  $('bend').disabled=real(l)
   nameStreets(); if(planOn) drawPlan()
 }
 function drawLine(l){
   const p=l.properties, on=p.id===sel, c=l.geometry.coordinates, st=stopsOf(l)
   const casing=L.polyline(c.map(ll),{color:'#fff',weight:on?12:9,interactive:false,pmIgnore:true}).addTo(drawn)
   const path=L.polyline(c.map(ll),{color:p.color,weight:on?7:5}).addTo(drawn)
-  const dashes=official(l)?[]:stretches(l).filter(x=>x.under).map(x=>L.polyline(x.part.map(ll),{color:'#fff',weight:on?4:3,dashArray:'7 8',lineCap:'butt',interactive:false,pmIgnore:true}).addTo(drawn))
+  const dashes=real(l)?[]:stretches(l).filter(x=>x.under).map(x=>L.polyline(x.part.map(ll),{color:'#fff',weight:on?4:3,dashArray:'7 8',lineCap:'butt',interactive:false,pmIgnore:true}).addTo(drawn))
   path.on('click',e=>{ if(mode)return; L.DomEvent.stop(e); sel=p.id; render() })
   l.path=path; Object.defineProperty(l,'path',{enumerable:false})
   for(const s of st){
@@ -426,7 +453,7 @@ function drawLine(l){
     const ring=walk&&L.circle(ll(q),{radius:WALK,pane:'circles',color:p.color,weight:1,fillOpacity:on?.16:.07,interactive:false,pmIgnore:true}).addTo(drawn)
     const same=twins(s), lead=same.find(o=>fixed&&!o.properties.fixed||o.properties.fixed===s.properties.fixed&&o.properties.line<p.id)
     if(lead){ Object.defineProperty(s,'open',{value:()=>lead.open?.(),configurable:true}); continue }   // the other line draws the shared point
-    const icon=L.divIcon({className:'stop'+(same.length?' change':fixed?' fixed':''),iconSize:[36,36],html:'<i></i>'})
+    const icon=L.divIcon({className:'stop'+(same.length?' change':fixed?' fixed':'')+(s.properties.kind?' '+s.properties.kind:''),iconSize:[36,36],html:'<i></i>'})
     const m=L.marker(ll(q),{icon,draggable:!fixed,title:s.properties.name,alt:s.properties.name,zIndexOffset:on?500:0}).addTo(drawn)
     m.getElement().style.setProperty('--c',p.color)
     m.bindTooltip(el('span',s.properties.name),{permanent:true,direction:'right',offset:[12,0],className:'nm'})
@@ -435,26 +462,26 @@ function drawLine(l){
     m.on('dragstart',()=>dashes.forEach(d=>d.remove()))
     m.on('drag',()=>{
       const to=round(m.getLatLng())
-      if(official(l)){ next={c:c.map(x=>[...x])}; next.v=anchor(next.c,to) }   // real track stays put, the stop slides along it
+      if(real(l)){ next={c:c.map(x=>[...x])}; next.v=anchor(next.c,to) }   // real track stays put, the stop slides along it
       else next={c:pull(c,i,to,stopsAt),v:to}
       path.setLatLngs(next.c.map(ll)); casing.setLatLngs(next.c.map(ll)); if(ring) ring.setLatLng(ll(next.v))
     })
     m.on('dragend',()=>{
       if(!next) return
-      const meet=!official(l)&&net.features.find(o=>o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,next.v)<SNAP)   // dropped on another line's stop: share it
+      const meet=!real(l)&&net.features.find(o=>o.geometry.type==='Point'&&o.properties.line!==p.id&&metres(o.geometry.coordinates,next.v)<SNAP)   // dropped on another line's stop: share it
       if(meet){ const to=[...meet.geometry.coordinates]; next={c:pull(c,i,to,stopsAt),v:to} }
       change(()=>{ l.geometry.coordinates=next.c; s.geometry.coordinates=next.v; sel=p.id })
     })
     m.on('click',()=>{ if(!mode) openStop() })
     const openStop=()=>{
       const box=el('div','',{className:'pop'})
-      if(fixed) box.append(el('b',s.properties.name),el('span','Existing station, kept fixed.'))
+      if(fixed) box.append(el('b',s.properties.name),el('span',KIND[s.properties.kind]||'Existing station, kept fixed.'))
       else{
         const name=el('input','',{value:s.properties.name,maxLength:40}); name.setAttribute('aria-label','Stop name')
         name.onchange=()=>name.value.trim()&&change(()=>s.properties.name=name.value.trim())
-        box.append(name,el('span',same.length?'Interchange with '+same.map(o=>lineOf(o.properties.line).properties.name).join(' and ')+'. Drag it away to split it.':'Drag the stop to move it. Drop it on another line\'s stop to share one station.'))
+        box.append(name,el('span',same.length?'Interchange with '+same.map(o=>lineOf(o.properties.line).properties.name).join(' and ')+'. Drag it away to split it.':real(l)?KIND.new+'. Drag it along the track.':'Drag the stop to move it. Drop it on another line\'s stop to share one station.'))
         const sec=stretches(l).find(x=>x.stop===s)
-        if(sec){
+        if(sec&&!real(l)){
           const w=el('label','To '+sec.to.properties.name+', '+kmText(len(sec.part))), pick=el('select',''), d=digging(sec.part)
           pick.append(new Option('Elevated, Rp'+(len(sec.part)*TRILLION.up/1000).toFixed(1)+' T','up'),new Option('Underground, Rp'+(len(sec.part)*TRILLION.under/1000).toFixed(1)+' T','under')); pick.value=sec.under?'under':'up'
           pick.onchange=()=>change(()=>{ if(pick.value==='under') s.properties.next='under'; else delete s.properties.next }); w.append(pick)
@@ -485,7 +512,8 @@ function layout(){
   const nodes=[], node=s=>nodes.find(n=>n.stops.includes(s)), edges=[]
   for(const s of net.features) if(s.geometry.type==='Point'){
     const n=nodes.find(n=>twins(s).some(o=>n.stops.includes(o))); n?n.stops.push(s):nodes.push({stops:[s],at:[s.geometry.coordinates[0]*KX/1000,s.geometry.coordinates[1]*KY/1000]}) }
-  const join=(a,b,o)=>{ const dx=b.at[0]-a.at[0], dy=b.at[1]-a.at[1], km=Math.hypot(dx,dy); if(a!==b) edges.push({a,b,km,turn:Math.atan2(dx,dy)/TURN,...o}) }
+  const join=(a,b,o)=>{ const dx=b.at[0]-a.at[0], dy=b.at[1]-a.at[1], km=Math.hypot(dx,dy); if(a===b) return
+    const twin=o.l&&edges.find(e=>e.ls&&(e.a===a&&e.b===b||e.a===b&&e.b===a)); if(twin) twin.ls.push(o); else edges.push({a,b,km,turn:Math.atan2(dx,dy)/TURN,walk:o.walk,ls:o.l&&[o]}) }
   for(const l of lines()){ const st=stopsOf(l); st.slice(1).forEach((s,i)=>join(node(st[i]),node(s),{l,under:st[i].properties.next==='under'})) }
   nodes.forEach((a,i)=>nodes.slice(i+1).forEach(b=>{ const m=Math.min(...a.stops.flatMap(s=>b.stops.map(o=>s.properties.line===o.properties.line?1e9:metres(s.geometry.coordinates,o.geometry.coordinates)))); if(m<=TRANSFER) join(a,b,{walk:Math.round(m/10)*10}) }))
   // directions: keep the real order of the sections around a station and give each its own; long sections matter more
@@ -502,9 +530,10 @@ function layout(){
     }
     pick(0,[],0); es.forEach((x,i)=>x.e.dir=mod((best[1]?.[i]??Math.round(x.out))+(x.e.a===n?0:4)))
   }
+  const hub=n=>new Set(n.stops.map(s=>s.properties.line)).size>1       // interchange names are longer, so they get more room
   for(const n of nodes) n.p=[n.at[0]-nodes[0].at[0],n.at[1]-nodes[0].at[1]]
   for(let t=0;t<3000;t++) for(const e of edges){
-    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, long=e.walk?Math.max(.6,along):Math.max(.85,along+(t<800?(1-along)*.1:0))
+    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, least=e.walk?.85:hub(e.a)&&hub(e.b)?1.35:hub(e.a)||hub(e.b)?1.1:.9, long=Math.max(least,along+(t<800&&!e.walk?(1-along)*.1:0))
     const mx=(ux*long-vx)/2, my=(uy*long-vy)/2; e.a.p[0]-=mx; e.a.p[1]-=my; e.b.p[0]+=mx; e.b.p[1]+=my }
   for(const n of nodes) n.xy=[n.p[0]*UNIT,n.p[1]*UNIT]
   return {nodes,edges}
@@ -512,47 +541,49 @@ function layout(){
 function drawPlan(){
   if(!plan2){ plan2=L.map('plan',{crs:L.CRS.Simple,zoomSnap:.25,minZoom:-2,maxZoom:1.5,attributionControl:false}).setView([0,0],0); signs=L.featureGroup().addTo(plan2); plan2.on('zoomend',()=>planOn&&drawPlan()) }
   signs.clearLayers(); const k=2**plan2.getZoom()
-  const {nodes,edges}=layout(), at=p=>[p[1],p[0]], line=(e,o)=>L.polyline([at(e.a.xy),at(e.b.xy)],{interactive:false,...o}).addTo(signs)
+  const {nodes,edges}=layout(), at=p=>[p[1],p[0]], line=(e,o,side=0)=>{ const [x,y]=unit(e.dir).map(v=>v*side/k); return L.polyline([e.a,e.b].map(n=>at([n.xy[0]+y,n.xy[1]-x])),{interactive:false,...o}).addTo(signs) }
   const order=[...edges].sort((a,b)=>!!b.walk-!!a.walk)
   for(const e of order) if(e.walk) line(e,{color:'#14181d',weight:5,dashArray:'1 9'})
-  for(const e of order) if(!e.walk) line(e,{color:'#fff',weight:17})
-  for(const e of order) if(!e.walk){ line(e,{color:e.l.properties.color,weight:11}); if(e.under) line(e,{color:'#fff',weight:4,dashArray:'7 9',lineCap:'butt'}) }
+  for(const e of order) if(!e.walk) line(e,{color:'#fff',weight:6+11*e.ls.length})
+  for(const e of order) if(!e.walk) e.ls.forEach(({l,under},i)=>{ const side=(i-(e.ls.length-1)/2)*11; line(e,{color:l.properties.color,weight:11},side); if(under) line(e,{color:'#fff',weight:4,dashArray:'7 9',lineCap:'butt'},side) })
   const sign=(xy,html)=>L.marker(at(xy),{interactive:false,keyboard:false,icon:L.divIcon({className:'sign',iconSize:[0,0],html})}).addTo(signs)
   // names: try each side and keep the one that crosses the fewest lines, stations and names, a few rounds over
   const px=p=>[p[0]*k,p[1]*k], seg=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))); return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1]) }
   const ends=edges.map(e=>[px(e.a.xy),px(e.b.xy)])
   for(const n of nodes){ n.change=new Set(n.stops.map(s=>s.properties.line)).size>1; n.name=[...new Set(n.stops.map(s=>s.properties.name))].join(' / '); n.gap=n.change?22:15; n.label=null }
-  for(let t=0;t<4;t++) for(const n of nodes){
+  for(let t=0;t<12;t++) for(const n of nodes){
     const o0=px(n.xy), wide=n.name.length*(n.change?9.4:7.9)
     n.label=[[0,1],[0,-1],[-45,1],[-45,-1],[45,1],[45,-1]].map(([deg,way],i)=>{
       const a=-deg*Math.PI/180, ux=Math.cos(a)*way, uy=Math.sin(a)*way, dots=[]; for(let d=n.gap;d<=n.gap+wide;d+=8) dots.push([o0[0]+ux*d,o0[1]+uy*d])
-      let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=3; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<14)) bad+=2 } }
+      let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=4; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<15)) bad+=4 } }
       return {bad,deg,way,dots} }).reduce((a,b)=>b.bad<a.bad?b:a)
   }
   for(const n of nodes){
     const {change,name:names,gap,label:best}=n
     const t=el('span',names,{className:change?'big':''}); t.style.transform=`rotate(${best.deg}deg) translateX(${best.way>0?gap+'px':`calc(-100% - ${gap}px)`})`
     sign(n.xy,t)
-    const m=L.marker(at(n.xy),{title:names,alt:names,icon:L.divIcon({className:'stop'+(change?' change':''),iconSize:[36,36],html:'<i></i>'})}).addTo(signs)
+    const m=L.marker(at(n.xy),{title:names,alt:names,icon:L.divIcon({className:'stop'+(change?' change':'')+(n.stops[0].properties.kind?' '+n.stops[0].properties.kind:''),iconSize:[36,36],html:'<i></i>'})}).addTo(signs)
     m.getElement().style.setProperty('--c',lineOf(n.stops[0].properties.line).properties.color)
     const open=()=>{
       const box=el('div','',{className:'pop'}), q=n.stops[0].geometry.coordinates, codes=busesNear(q)
       box.append(el('b',names),el('span',[...new Set(n.stops.map(s=>lineOf(s.properties.line).properties.name))].join(' and ')))
-      for(const e of edges) if(e.walk&&(e.a===n||e.b===n)){ const o=(e.a===n?e.b:e.a).stops[0]; box.append(el('span',`Walk ${e.walk} m to ${o.properties.name} for ${lineOf(o.properties.line).properties.name}`)) }
+      if(KIND[n.stops[0].properties.kind]) box.append(el('span',KIND[n.stops[0].properties.kind]))
+      for(const e of edges) if(e.walk&&(e.a===n||e.b===n)){ const o=(e.a===n?e.b:e.a).stops[0]; box.append(el('span',`Walk ${e.walk} m to ${o.properties.name} for ${(e.a===n?e.b:e.a).stops.map(x=>lineOf(x.properties.line).properties.name).join(' and ')}`)) }
       if(codes.length) box.append(...busList(codes)); box.append(go('Transport here in Google Maps',gPlace(q)))
       L.popup({offset:[0,-8]}).setLatLng(at(n.xy)).setContent(box).openOn(plan2)
     }
     m.on('click',open)
   }
   const row=(css,t)=>{ const a=el('span',''), i=el('i',''); i.className='l'; i.style.cssText=css; a.append(i,t); return a }
-  $('lineKey').replaceChildren(...lines().map(l=>row('border-color:'+l.properties.color,l.properties.name)),...edges.some(e=>e.walk)?[row('border-top-style:dotted;border-color:#14181d','Short walk between stations')]:[],...edges.some(e=>e.under)?[row('border-top-style:dashed;border-color:'+edges.find(e=>e.under).l.properties.color,'Underground')]:[])
+  const under=edges.flatMap(e=>e.ls||[]).find(x=>x.under)
+  $('lineKey').replaceChildren(...lines().map(l=>row('border-color:'+l.properties.color,l.properties.name)),...net.features.some(f=>['reopen','first'].includes(f.properties.kind))?[row('background:#ffd23f;border:3px solid #14181d;border-radius:50%;width:16px;height:16px;margin:0 3px','Closed or without passenger trains today')]:[],...edges.some(e=>e.walk)?[row('border-top-style:dotted;border-color:#14181d','Short walk between stations')]:[],...under?[row('border-top-style:dashed;border-color:'+under.l.properties.color,'Underground')]:[])
   return nodes
 }
 $('metro').onclick=()=>{
   stopMode(); planOn=!planOn; $('metro').setAttribute('aria-pressed',planOn); $('plan').hidden=!planOn; document.body.classList.toggle('showing-plan',planOn)
   if(planOn){
     const box=L.latLngBounds(drawPlan().map(n=>[n.xy[1],n.xy[0]])); plan2.invalidateSize()
-    plan2.setView(box.getCenter(),Math.max(-1.75,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(110,120)))),{animate:false}); drawPlan()
+    plan2.setView(box.getCenter(),Math.max(-1.25,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(120,60)))),{animate:false}); drawPlan()
   } else map.invalidateSize()
 }
 
@@ -656,8 +687,19 @@ const stops=L.geoJSON(null,{onEachFeature:describe,
 /** About 1,000 stops, so they wait until there is room for them. */
 function showStops(){ $('lines').getAttribute('aria-pressed')==='true'&&map.getZoom()>=13.5?stops.addTo(map):stops.remove() }
 map.on('zoomend',showStops)
+let close=false; map.on('zoomend',()=>{ const c=map.getZoom()>=15.5; if(c!==close){ close=c; if($('layer').value==='rail') paint() } })
+let rail
+const NEAR=[['#b00020','Building up to 6 m from the track'],['#f08a24','Building 6 to 15 m from the track']]
 function paint(){
-  shade.clearLayers(); const y=LAYERS[$('layer').value]; if(!y) return
+  shade.clearLayers(); const y=LAYERS[$('layer').value]
+  if($('layer').value==='rail'){
+    if(!rail){ say('Loading the buildings'); get('rail.json').then(t=>{ rail=JSON.parse(t); say(''); paint() }).catch(()=>say('The buildings did not load. Choose the layer again to retry.')); return }
+    const r=L.canvas({pane:'transit'})
+    const wide=map.getZoom()<15.5?20:1.5              // from far away a wide edge shows beside the line
+    for(const [far,ring] of [...rail.buildings].sort((a,b)=>b[0]-a[0])) L.polygon(ring.map(ll),{renderer:r,color:NEAR[far][0],opacity:wide>2?.5:1,weight:wide,fillOpacity:.6,interactive:false,pmIgnore:true}).addTo(shade)
+    for(const c of rail.closed) L.circleMarker(ll(c.at),{pane:'transit',radius:8,color:'#14181d',weight:3,dashArray:'3 4',fillColor:'#fff',fillOpacity:1,pmIgnore:true}).bindPopup(()=>{ const b=el('div','',{className:'pop'}); b.append(el('b',c.name),el('span',c.why)); return b }).bindTooltip(c.name+', closed').addTo(shade)
+  }
+  if(!y) return
   if($('layer').value==='build'){
     for(const pts of Object.values(build)){
       const run=pts.map(b=>y.at.filter(v=>b[3]>=v).length); let a=0
@@ -673,6 +715,7 @@ function paint(){
 }
 function key(){
   const y=LAYERS[$('layer').value], out=[], row=(css,line,t)=>{const a=el('span',''),i=el('i','');i.className=line?'l':'';i.style.cssText=css;a.append(i,t);return a}
+  if($('layer').value==='rail') out.push(...NEAR.map(([c,t])=>row('background:'+c,false,t)),row('border:2px dashed #14181d;border-radius:50%;width:16px;height:16px;margin:0 3px',false,'Closed halt, left closed'))
   if(y){ out.push(el('b',y.title)); const g=el('div','',{className:'ramp'}); g.append(...y.names.map((t,i)=>row('background:'+RAMP[i],false,t))); out.push(g) }
   if($('lines').getAttribute('aria-pressed')==='true') for(const [c,,d,t] of Object.values(KINDS)) out.push(row(`border-color:${c};border-top-style:${d?'dashed':'solid'}`,true,t))
   if(out.length) out.push(row('border-color:#33363a;border-top-style:dashed',true,'Existing railway'))
@@ -696,7 +739,7 @@ get('transit.geojson').then(t=>{ const all=JSON.parse(t).features, point=f=>f.ge
 get('cells.json').then(t=>{cells=JSON.parse(t).cells;if(net){render();fit()}}).catch(()=>{$('layer').disabled=true})
 get('network.geojson').then(t=>{
   plan=JSON.stringify(check(JSON.parse(t))); net=JSON.parse(plan); say('')
-  try{ const s=localStorage.getItem(KEY); if(s){ net=check(JSON.parse(s)); say('Showing your saved edits. Reset loads the 15 suggested stops.'); setTimeout(()=>mode||say(''),8000) } }catch{ net=JSON.parse(plan) }
+  try{ const s=localStorage.getItem(KEY); if(s){ net=check(JSON.parse(s)); say('Showing your saved edits. Reset loads the suggested network.'); setTimeout(()=>mode||say(''),8000) } }catch{ net=JSON.parse(plan) }
   sel=lineOf('URTS')?'URTS':lines()[0].properties.id
   render(); fit()
 }).catch(()=>say('The network file did not load. Open this page from GitHub Pages or a local server, not as a file.'))

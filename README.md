@@ -3,7 +3,7 @@
 An editable map of a possible metro network for Surabaya. It runs in the browser with no server code and no API key.
 
 ## Put it online
-1. Upload all seven files to the root of a public GitHub repository.
+1. Upload all the files to the root of a public GitHub repository.
 2. Open **Settings > Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
 
 To run it on a computer: `python3 -m http.server`, then open http://localhost:8000. Opening `index.html` directly as a file will not load the data.
@@ -13,12 +13,17 @@ Tap a stop to rename it, or to make the next section elevated or underground. Ed
 
 **Metro view** draws the same network as a clean diagram, with every section at 0, 45 or 90 degrees. It redraws itself from your edits. Drop a stop on another line's stop to make one shared interchange, like Gubeng.
 
+**Existing track:** five suggested services use the freight, depot and main lines, so every running line in the city has a stop. Yellow stops are closed halts or stations without passenger trains today.
+
+**Buildings near the tracks** is a layer with buildings up to 6 m and up to 15 m from the centre of a running track. Outlines come from OpenStreetMap, Google Open Buildings and Microsoft through Overture Maps. They do not show ownership, legality or use.
+
 | File | Content |
 |---|---|
 | `index.html` | The whole app |
 | `network.geojson` | Lines and stops. Opens in QGIS |
 | `transit.geojson` | 20 current bus routes, about 1,180 stops and terminals, planned BRT, ideas for the next line |
 | `cells.json` | 250 m cells: people per km², walkability, distance to a current bus stop |
+| `rail.json` | Buildings near the tracks and halts left closed |
 | `city.json` | Every mapped street, railway track, river and park (about 4 MB) |
 | `build.json` | Room between buildings and chance of underground, every 50 m along the lines |
 
