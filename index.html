@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Surabaya metro map</title>
-<meta name="description" content="An editable street map of Surabaya, Indonesia, with a commuter line (SRRL) and an assumed west-east metro (URTS). Drag stops, draw lines, see residents nearby and spacing, then export GeoJSON. The base map draws every mapped street, existing railway tracks and rivers. Sections can be elevated or underground, with a rough cost. Layers show population, walkability, bus gaps, bus routes and planned BRT. Also called a fantasy metro planner.">
+<meta name="description" content="An editable street map of Surabaya, Indonesia, with a commuter line (SRRL) and an assumed west-east metro (URTS). Drag stops, draw lines, see residents nearby and spacing, then export GeoJSON. The base map draws every mapped street, existing railway tracks and rivers. Sections can be elevated or underground, with a rough cost. Layers show population, walkability, bus gaps, current bus routes with live links, and planned BRT. Also called a fantasy metro planner.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;700;800&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -79,6 +79,7 @@ main{position:relative}
 .pop label{display:grid;gap:4px}
 .pop a,dialog a{color:#00527a;font-weight:700}
 .pop a{display:block;padding:6px 0}
+.pop span a{display:inline-block;padding:4px 2px}
 .pop button{border:0;background:#f7dcdc;color:#8c0d1f;font-weight:700}
 .leaflet-container .leaflet-control-attribution{font-size:13px}
 </style>
@@ -121,6 +122,7 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
 #guide h3{margin:16px 0 4px;font-size:17px}
 #guide ul{margin:0 0 10px;padding-left:20px}
 #guide .scroll{overflow-x:auto}
+#guide td a{display:inline-block;padding:4px 8px 4px 0}
 #guide table{border-collapse:collapse;width:100%;font-size:15px}
 #guide th,#guide td{text-align:left;padding:8px 10px 6px 0;border-bottom:1px solid #d9dee3;vertical-align:top}
 </style>
@@ -145,9 +147,9 @@ textarea{width:100%;height:32vh;font:14px/1.4 ui-monospace,Menlo,monospace;borde
       <li><b>Not published:</b> number of stations, fleet, cost and waiting time.</li>
     </ul>
     <h3>Services running now</h3>
-    <p>City fares are Rp5,000, or Rp2,500 for students. Routes change often, so check before you travel. Each link opens a public transport search in Google Maps, which may not list every route.</p>
-    <div class="scroll"><table><thead><tr><th>Route</th><th>Between</th><th>Check</th></tr></thead><tbody id="routes"></tbody></table></div>
-    <p><small>Sources: <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and Wikipedia on <a href="https://en.wikipedia.org/wiki/Suroboyo_Bus" target="_blank" rel="noopener">Suroboyo Bus</a>, <a href="https://en.wikipedia.org/wiki/Wirawiri_Suroboyo" target="_blank" rel="noopener">Wirawiri</a> and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Trans Jatim</a>.</small></p>
+    <p>City fares are Rp5,000, or Rp2,500 for students. Routes and hours are from Klacak, a live tracker made by DoubleA4, as of December 2026. <b>Live</b> shows where the buses are now. Google Maps may not list every route.</p>
+    <div class="scroll"><table><thead><tr><th>Route</th><th>Between</th><th>Hours</th><th>Check</th></tr></thead><tbody id="routes"></tbody></table></div>
+    <p><small>Sources: <a href="https://klacak.id/" target="_blank" rel="noopener">Klacak</a>, <a href="https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus" target="_blank" rel="noopener">Bisnis.com on the BRT</a>, <a href="https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp" target="_blank" rel="noopener">detikJatim on today's network</a>, and <a href="https://en.wikipedia.org/wiki/Trans_Jatim" target="_blank" rel="noopener">Wikipedia on Trans Jatim</a>.</small></p>
     <div class="row"><button value="close">Close</button></div>
   </form>
 </dialog>
@@ -177,15 +179,16 @@ const $=id=>document.getElementById(id), KEY='surabaya-metro-v1', WALK=800, TRAN
 const GMAP='https://www.google.com/maps/', enc=encodeURIComponent
 const gPlace=([x,y])=>GMAP+'@?api=1&map_action=map&zoom=17&layer=transit&center='+enc(y+','+x)
 const gTrip=(a,b)=>GMAP+'dir/?api=1&travelmode=transit&origin='+enc(a)+'&destination='+enc(b)
+const live=id=>'https://klacak.id/map.html?route='+enc(id)
 const pin=([x,y])=>y+','+x
 const RAMP=['#fbe3cf','#f3b98c','#e08a4f','#b9561f','#7d320c']      // one hue, darker = more people or a worse walk
 const LAYERS={
   people:{title:'People per km²',i:2,at:[5000,10000,20000,30000],names:['under 5k','5k to 10k','10k to 20k','20k to 30k','over 30k']},
   walk:{title:'Share of the 800 m circle you can really walk to',i:3,at:[45,40,30,20],names:['45% or more','40 to 45%','30 to 40%','20 to 30%','under 20%'],down:true},
   build:{title:'Chance a section goes underground (rough estimate)',at:[10,20,30,40],names:['under 10%','10 to 20%','20 to 30%','30 to 40%','over 40%']},
-  bus:{title:'Walk to the nearest mapped bus stop',i:4,at:[400,800,1200,2000],names:['under 400 m','400 to 800 m','800 m to 1.2 km','1.2 to 2 km','over 2 km']}}
+  bus:{title:'Walk to the nearest stop on a current bus route',i:4,at:[400,800,1200,2000],names:['under 400 m','400 to 800 m','800 m to 1.2 km','1.2 to 2 km','over 2 km']}}
 const TRILLION={up:.86,under:4.36}                              // Rp per km: published URTS estimate, MRT Jakarta phase 2A
-const KINDS={bus:['#00687a',2.5,'','Bus routes and stops mapped in OSM (incomplete)'],old:['#7d8790',2,'3 5','Older bus routes, probably replaced'],brt:['#14181d',4,'10 7','Planned BRT, route still under study'],idea:['#6a2c91',5,'2 9','Ideas for the next line']}
+const KINDS={bus:['#00687a',3,'','Current bus routes, one colour each'],brt:['#14181d',4,'10 7','Planned BRT, route still under study'],idea:['#6a2c91',5,'2 9','Ideas for the next line']}
 // Spacing rule by people per km² around the gap: [from density, shortest gap, longest gap]
 const RULE=[[18000,800,1300],[10000,1100,1800],[0,1600,2700]]
 const COLORS=['#007a53','#6a2c91','#8a4b00','#00687a','#a3195b']
@@ -196,14 +199,6 @@ map.createPane('cells').style.zIndex=300
 map.createPane('transit').style.zIndex=380
 map.createPane('circles').style.zIndex=390
 map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>').addAttribution('© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors')
-const ROUTES=[
-  ['Suroboyo Bus R1','Terminal Purabaya','Tanjung Perak'],['Suroboyo Bus R4','Terminal Purabaya','UNAIR Kampus C'],['Suroboyo Bus R5','Terminal Benowo','Jalan Tunjungan'],
-  ['Trans Semanggi K2L','Unesa Lidah Wetan','Kejawan Putih Tambak'],
-  ['Wirawiri FD02','Jalan Mayjend Sungkono','Balai Kota Surabaya'],['Wirawiri FD03','Terminal Intermoda Joyoboyo','Pasar Gunung Anyar'],['Wirawiri FD04','SIER Surabaya','Kota Lama Surabaya'],
-  ['Wirawiri FD05','Jalan Mayjend Sungkono','RSUD Bhakti Dharma Husada'],['Wirawiri FD06','Terminal Intermoda Joyoboyo','Lakarsantri'],['Wirawiri FD07','Terminal Bratang','Stasiun Surabaya Pasar Turi'],
-  ['Wirawiri FD08','Terminal Tambak Osowilangun','Unesa Lidah Wetan'],['Wirawiri FD09','Terminal Menanggal','Terminal Manukan'],['Wirawiri FD10','Terminal Keputih','Bunguran'],
-  ['Wirawiri FD11','Terminal Bratang','Bulak'],['Wirawiri FD12','Terminal Purabaya','Kenjeran Park'],
-  ['Trans Jatim 1','Terminal Porong','Terminal Bunder Gresik'],['Trans Jatim 2','Terminal Kertajaya Mojokerto','Dukuh Menanggal'],['Trans Jatim 5','Terminal Purabaya','Bangkalan']]
 const drawn=L.layerGroup().addTo(map)
 const say=t=>$('say').textContent=t
 
@@ -447,7 +442,8 @@ function drawLine(l){
         }
         if(st.length>2) box.append(el('button','Delete stop',{onclick:()=>change(()=>net.features=net.features.filter(f=>f!==s))}))
       }
-      const after=st[st.indexOf(s)+1]
+      const after=st[st.indexOf(s)+1], codes=busesNear(q)
+      if(codes.length) box.append(el('span','Within 400 m:'),...busList(codes))
       box.append(go('Transport here in Google Maps',gPlace(q))); if(after) box.append(go('Today to '+after.properties.name+' by bus or train',gTrip(pin(q),pin(after.geometry.coordinates))))
       L.popup({offset:[0,-8],maxHeight:Math.max(150,map.getSize().y-70),autoPanPadding:[8,8]}).setLatLng(ll(q)).setContent(box).addTo(drawn)
     }
@@ -514,7 +510,6 @@ for(const m of ['add','draw','bend']) $(m).onclick=()=>start(m)
 $('walk').onclick=()=>{ stopMode(); walk=!walk; $('walk').setAttribute('aria-pressed',walk); render() }
 $('lines').onclick=()=>{ const on=$('lines').getAttribute('aria-pressed')!=='true'; $('lines').setAttribute('aria-pressed',on); on?transit.addTo(map):transit.remove(); showStops(); key() }
 $('info').onclick=()=>{ stopMode(); $('guide').showModal() }
-$('routes').replaceChildren(...ROUTES.map(([n,a,b])=>{ const t=el('tr',''), c=el('td',''); c.append(go('Google Maps',gTrip(a.includes('Surabaya')?a:a+', Surabaya',b.includes('Surabaya')?b:b+', Surabaya'))); t.append(el('td',n),el('td',a+' and '+b),c); return t }))
 $('layer').onchange=()=>{ paint(); key() }
 $('undo').onclick=()=>{ stopMode(); if(past.length){ net=JSON.parse(past.pop()); store(); render() } }
 $('reset').onclick=()=>$('sure').showModal()
@@ -535,20 +530,30 @@ $('file').onchange=async()=>{
 
 /* ---- data layers ---- */
 const canvas=L.canvas({pane:'transit',tolerance:6}), shade=L.layerGroup().addTo(map)
+const town=n=>n.includes('Surabaya')||/Gresik|Mojokerto/.test(n)?n:n+', Surabaya'
+let routes=new Map, points=[]
+/** Routes as a line of links to the live tracker. */
+function busList(codes){
+  if(!codes.length) return [el('span','No current city route listed here.')]
+  const line=el('span','Buses: '); codes.forEach((c,i)=>{ const id=routes.get(c)?.live; line.append(i?', ':'',id?go(c,live(id)):c) }); return [line]
+}
+/** Current routes with a stop within a short walk of a point. */
+const busesNear=p=>[...new Set(points.filter(f=>f.properties.r&&metres(f.geometry.coordinates,p)<=400).flatMap(f=>f.properties.r))].sort()
 function describe(f,x){
   const p=f.properties, c=f.geometry.coordinates; x.bindTooltip(el('span',p.name),{sticky:true})
   x.on('click',e=>{
     if(mode) return
     L.DomEvent.stop(e); const box=el('div','',{className:'pop'}); box.append(el('b',p.name)); if(p.info) box.append(el('span',p.info))
-    if(f.geometry.type==='Point') box.append(go('See it in Google Maps',gPlace(c)))
-    else { const parts=f.geometry.type==='LineString'?[c]:c; box.append(go(p.kind==='bus'?'Plan this trip in Google Maps':'Same trip today in Google Maps',gTrip(pin(parts[0][0]),pin(parts.at(-1).at(-1))))) }
+    if(f.geometry.type==='Point') box.append(...busList(p.r||[]),go('See it in Google Maps',gPlace(c)))
+    else if(p.code){ box.append(el('span',p.a+' and '+p.b),el('span',p.hours)); if(p.live) box.append(go('See live buses',live(p.live))); box.append(go('Plan this trip in Google Maps',gTrip(town(p.a),town(p.b)))) }
+    else box.append(go('Same trip today in Google Maps',gTrip(pin(c[0]),pin(c.at(-1)))))
     L.popup().setLatLng(e.latlng).setContent(box).openOn(map)
   })
 }
 const transit=L.geoJSON(null,{pmIgnore:true,pane:'transit',renderer:canvas,onEachFeature:describe,
-  style:f=>{const [color,weight,dashArray]=KINDS[f.properties.kind];return {color,weight,dashArray,opacity:.85}}})
+  style:f=>{const [color,weight,dashArray]=KINDS[f.properties.kind];return {color:f.properties.color||color,weight,dashArray,opacity:.85}}})
 const stops=L.geoJSON(null,{onEachFeature:describe,
-  pointToLayer:(f,at)=>{const t=f.properties.kind==='terminal';return L.circleMarker(at,{pmIgnore:true,pane:'transit',renderer:canvas,radius:t?7:4,color:t?'#fff':KINDS.bus[0],weight:2,fillColor:t?KINDS.bus[0]:'#fff',fillOpacity:1})}})
+  pointToLayer:(f,at)=>{const t=f.properties.kind==='terminal';const on=f.properties.r;return L.circleMarker(at,{pmIgnore:true,pane:'transit',renderer:canvas,radius:t?7:on?4:2.5,color:t?'#fff':on?KINDS.bus[0]:'#8a949c',weight:2,fillColor:t?KINDS.bus[0]:'#fff',fillOpacity:1})}})
 /** About 1,000 stops, so they wait until there is room for them. */
 function showStops(){ $('lines').getAttribute('aria-pressed')==='true'&&map.getZoom()>=13.5?stops.addTo(map):stops.remove() }
 map.on('zoomend',showStops)
@@ -586,7 +591,9 @@ const streets=async()=>{                              // 4 MB, so show how much 
 }
 streets().catch(()=>say('The streets did not load. Reload the page to try again.'))
 get('build.json').then(t=>{build=JSON.parse(t).lines;paint()}).catch(()=>{})
-get('transit.geojson').then(t=>{ const all=JSON.parse(t).features, point=f=>f.geometry.type==='Point'; transit.addData(all.filter(f=>!point(f))); stops.addData(all.filter(point)) }).catch(()=>{$('lines').disabled=true})
+get('transit.geojson').then(t=>{ const all=JSON.parse(t).features, point=f=>f.geometry.type==='Point'; points=all.filter(point); routes=new Map(all.filter(f=>f.properties.code).map(f=>[f.properties.code,f.properties]))
+  transit.addData(all.filter(f=>!point(f))); stops.addData(points)
+  $('routes').replaceChildren(...[...routes.values()].map(p=>{ const t=el('tr',''), c=el('td',''); if(p.live) c.append(go('Live',live(p.live)),' '); c.append(go('Google Maps',gTrip(town(p.a),town(p.b)))); t.append(el('td',p.name),el('td',p.a+' and '+p.b),el('td',p.hours),c); return t })) }).catch(()=>{$('lines').disabled=true})
 get('cells.json').then(t=>{cells=JSON.parse(t).cells;if(net){render();fit()}}).catch(()=>{$('layer').disabled=true})
 get('network.geojson').then(t=>{
   plan=JSON.stringify(check(JSON.parse(t))); net=JSON.parse(plan); say('')

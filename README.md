@@ -15,8 +15,8 @@ Tap a stop to rename it, or to make the next section elevated or underground. Ed
 |---|---|
 | `index.html` | The whole app |
 | `network.geojson` | Lines and stops. Opens in QGIS |
-| `transit.geojson` | Bus routes, about 1,050 bus stops and terminals from OSM, planned BRT, ideas for the next line |
-| `cells.json` | 250 m cells: people per km², walkability, distance to a bus stop |
+| `transit.geojson` | 20 current bus routes, about 1,180 stops and terminals, planned BRT, ideas for the next line |
+| `cells.json` | 250 m cells: people per km², walkability, distance to a current bus stop |
 | `city.json` | Every mapped street, railway track, river and park (about 4 MB) |
 | `build.json` | Room between buildings and chance of underground, every 50 m along the lines |
 
@@ -24,7 +24,8 @@ Tap a stop to rename it, or to make the next section elevated or underground. Ed
 - **SRRL phase 1:** real track and stations from OpenStreetMap. Pasar Turi to Sidoarjo measures 27.2 km. Phase 1A is Gubeng to Sidoarjo, about 22 km of that.
 - **URTS Unesa-ITS:** a suggestion. The line follows existing roads. The 15 stops were placed by residents within a real 800 m walk, places people visit, and spacing by density. The published option is 18.8 km, elevated, with 14 stations. This one is about 20 km.
 - **Residents near a stop:** an estimate that updates as you drag. It was within about 13% (median) of a full street-network count.
-- **Bus routes and stops:** from OSM and incomplete. Wirawiri feeders and Suroboyo Bus R4 and R5 are listed in the guide but not drawn, because their routes are not mapped. Dashed grey routes are older ones that were probably replaced.
+- **Bus routes and stops:** the 18 city routes, their hours and which stops they serve follow Klacak (klacak.id) as of December 2026. The lines are traced again on OSM streets, so they can differ slightly from the real route. Most stop positions are from OSM. About 125 stops missing there are placed on the nearest street of their route. The two Trans Jatim routes are from OSM.
+- **Far from a bus stop:** walking distance along streets to a stop on a current route. It is an estimate.
 - **Planned BRT:** drawn along the streets named in the news. The route, stations and cost are not final. Phase 2 to Tanjung Perak has no published route, so it is not drawn.
 - **Google Maps:** links only, which open Google Maps at a stop or for a trip. No Google data is stored here.
 - **Existing railway:** real tracks from OSM. Black and white is the main line, thin grey is sidings and yards, dotted is unused track.
@@ -36,9 +37,10 @@ Tap a stop to rename it, or to make the next section elevated or underground. Ed
 ## Sources
 - Map data © OpenStreetMap contributors, ODbL: https://www.openstreetmap.org/copyright
 - Population: city civil registry 2023 (Disdukcapil Surabaya) spread with WorldPop 2025, CC BY 4.0: https://www.worldpop.org
+- City bus routes: Klacak by DoubleA4, https://klacak.id/ and https://github.com/DoubleA4/busmapsby
 - Bus stops: OpenStreetMap through Overture Maps, release 2026-12-16
 - BRT plan: https://regional.bisnis.com/read/20261023/532/2015188/proyek-bus-rapid-transit-surabaya-raya-akan-melintasi-jalur-khusus and https://www.mediasuararakyatindonesia.id/2026/10/brt-surabaya-raya-dirancang-miliki.html
-- Bus network: https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp, https://en.wikipedia.org/wiki/Suroboyo_Bus, https://en.wikipedia.org/wiki/Wirawiri_Suroboyo, https://en.wikipedia.org/wiki/Trans_Semanggi_Suroboyo, https://en.wikipedia.org/wiki/Trans_Jatim
+- Bus network: https://www.detik.com/jatim/berita/d-8605756/integrasi-angkutan-umum-surabaya-dari-ketinggalan-menuju-transformasi/amp, https://en.wikipedia.org/wiki/Trans_Jatim
 - URTS options: https://regional.bisnis.com/read/20261211/532/2028684/adu-cepat-dua-proyek-transportasi-rel-surabaya-raya
 - SRRL phases: https://www.cnbcindonesia.com/news/20260227194614-4-714693/surabaya-bakal-punya-krl-ini-bocoran-rute-dan-proyeknya
 - Underground cost: https://ekonomi.bisnis.com/read/20251113/98/1928468/begini-progres-mrt-bundaran-hi-kota-telan-biaya-rp436-triliunkm/2
