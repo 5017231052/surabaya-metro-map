@@ -7,8 +7,8 @@ SUB is Surabaya's airport code, and Con is short for connection. This is not an 
 ## The idea
 
 - **KRL** runs on the railway that exists today: Red, Green, Brown, Harbour and Gresik.
-- **MRT** is new high-capacity metro: Blue (East to West, underground) and Yellow (Suramadu to Juanda Airport over the MERR road, part elevated and part underground).
-- **LRT** is new light rail: Orange (Joyoboyo to Pasar Turi) and Silver (Waru to Juanda Airport, nonstop).
+- **MRT** is new high-capacity metro: Blue (East to West, underground) and Yellow (Madura to Juanda Airport: over the Suramadu bridge, under Jalan Kedung Cowek, elevated along the MERR road).
+- **LRT** is new light rail: Orange (Joyoboyo to Pasar Turi, underground from Pasar Kembang north) and Silver (Waru to Juanda Airport, nonstop).
 - Lines of different systems share a station where they meet, or a covered bridge or underground passage joins them.
 - Stations close to a mall, market, school, campus, hospital, office or government building get their own covered bridge or underground passage.
 

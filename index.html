@@ -88,6 +88,7 @@ h1 small{display:block;font-size:13px;font-weight:400;margin-top:1px;white-space
 .sign{position:relative;white-space:nowrap;font:700 15px/1 Overpass,sans-serif;color:var(--ink)}
 .sign span{position:absolute;left:0;top:0;transform-origin:0 50%;margin-top:-8px;padding-top:2px}
 .sign .big{font-size:18px}
+.far .sign{font-size:12.5px} .far .sign .big{font-size:15px}
 .leaflet-popup-content-wrapper{border-radius:14px}
 .pop{display:grid;gap:8px;width:250px;font:16px/1.3 Overpass,sans-serif}
 .pop b{font-size:19px;line-height:1.1}
@@ -231,6 +232,13 @@ dialog::backdrop{background:#14181d80;transition:opacity .3s}
   <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h5l6-12h5"/><circle cx="4" cy="18" r="1.500"/><circle cx="20" cy="6" r="1.500"/></svg>Lines and systems</summary>
     <div id="linelist" class="rows"></div>
     <p id="price"></p>
+    <h3>Elevated or underground</h3>
+    <p>A viaduct needs a wide road. Its pillars take space from the traffic, and building it closes lanes for months, as on <a href="https://www.thejakartapost.com/news/2017/02/01/narrow-lanes-on-jl-fatmawati-to-remain-open-during-mrt-construction.html" target="_blank" rel="noopener">Jalan Fatmawati in Jakarta</a>. So new lines are elevated only where the buildings on both sides stand far apart, and never along the small white streets.</p>
+    <ul>
+      <li><b>Elevated:</b> MERR and Jalan Diponegoro (about 60 to 80 m between buildings), the toll road to the airport and the Suramadu bridge.</li>
+      <li><b>Underground:</b> Pasar Kembang, Kedungdoro, Tidar and Semarang (about 35 to 45 m, with a flyover in the way at Pasar Kembang), Jalan Kedung Cowek, Jalan Kenjeran and the whole Blue Line.</li>
+    </ul>
+    <p><small>The widths are measured on the map between buildings, so they include pavements and front yards. The road itself is narrower. The Suramadu bridge was built for cars and motorcycles, so engineers would have to check whether it can carry trains.</small></p>
   </details>
   <details name="m"><summary><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17h18M5 17c0-5 3-8 7-8s7 3 7 8M9 17v-7M15 17v-7"/></svg>Bridges and passages</summary>
     <p>Stations close to a mall, market, school, campus, hospital, office or government building get their own way in. Underground stations get a passage. Stations at street level or above get a covered bridge.</p>
@@ -350,7 +358,7 @@ function load(raw){
   for(const l of net.lines) for(const s of l.stops){ const k=s.at.join(), g=net.stations.get(k)||{name:s.name,at:s.at,stops:[]}; if(!s.again) g.stops.push(s); net.stations.set(k,g); s.station=g }
   for(const g of net.stations.values()){ g.change=g.stops.length>1; g.doors=net.places.filter(p=>p.stop===g.name); g.walks=net.links.filter(k=>k.a===g.name||k.b===g.name) }
 }
-const isUnder=s=>{ const j=s.l.stops.indexOf(s), a=s.l.stops[j-1]; return s.next==='under'||!s.part&&a?.next==='under' }
+const isUnder=s=>{ const j=s.l.stops.indexOf(s), a=s.l.stops[j-1]; return s.level?s.level==='under':s.next==='under'||!s.part&&a?.next==='under' }
 const level=s=>isUnder(s)?'underground':s.l.system!=='KRL'||s.name==='Kalimas'?'elevated':'on today\'s track'
 const under=l=>l.stops.reduce((a,s)=>a+(s.next==='under'?len(s.part):0),0)
 const built=l=>l.system==='KRL'?l.stops.reduce((a,s)=>a+(s.next==='new'?len(s.part):0),0):len(l.c)          // metres of new track
@@ -570,7 +578,7 @@ function layout(){
   const hub=n=>n.g.change                               // interchange names are longer, so they get more room
   for(const n of nodes) n.p=[n.at[0]-nodes[0].at[0],n.at[1]-nodes[0].at[1]]
   for(let t=0;t<3000;t++) for(const e of edges){
-    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, least=e.walk?1:Math.max(hub(e.a)&&hub(e.b)?1.35:hub(e.a)||hub(e.b)?1.1:.9,e.dir%4===2?Math.min(2,e.km*1.15):Math.min(1.3,e.km*.75)), long=Math.max(least,along+(t<800&&!e.walk?(1-along)*.1:0))
+    const [ux,uy]=unit(e.dir), vx=e.b.p[0]-e.a.p[0], vy=e.b.p[1]-e.a.p[1], along=vx*ux+vy*uy, least=e.walk?1.5:Math.max(hub(e.a)&&hub(e.b)?1.35:hub(e.a)||hub(e.b)?1.1:.9,e.dir%4===2?Math.min(2.6,e.km*1.6):Math.min(1.3,e.km*.75)), long=Math.max(least,along+(t<800&&!e.walk?(1-along)*.1:0))
     const mx=(ux*long-vx)/2, my=(uy*long-vy)/2; e.a.p[0]-=mx; e.a.p[1]-=my; e.b.p[0]+=mx; e.b.p[1]+=my }
   for(const n of nodes) n.xy=[n.p[0]*UNIT,n.p[1]*UNIT]
   return {nodes,edges}
@@ -578,7 +586,7 @@ function layout(){
 function drawPlan(){
   if(!plan2){ plan2=L.map('plan',{crs:L.CRS.Simple,zoomSnap:.25,minZoom:-2,maxZoom:1.5,zoomControl:false,attributionControl:false}).setView([0,0],0); L.control.zoom({position:'topright'}).addTo(plan2); signs=L.featureGroup().addTo(plan2); chart=layout(); plan2.on('zoomend',()=>planOn&&drawPlan())
     replan=trainsOn(plan2,()=>lines().map(l=>({l,km:len(l.c)/1000,pts:planPath(l)}))) }
-  signs.clearLayers(); const k=2**plan2.getZoom()
+  signs.clearLayers(); const k=2**plan2.getZoom(); $('plan').classList.toggle('far',k<.35)
   const {nodes,edges}=chart, at=flat, spot=(n,e,side)=>{ const [x,y]=unit(e.dir).map(v=>v*side/k); return at([n.xy[0]+y,n.xy[1]-x]) }, line=(e,o,side=0)=>L.polyline([spot(e.a,e,side),spot(e.b,e,side)],{interactive:false,...o}).addTo(signs)
   const order=[...edges].sort((a,b)=>!!b.walk-!!a.walk), sideOf=(e,i)=>(i-(e.ls.length-1)/2)*11
   planPath=l=>{ const out=[]; l.stops.slice(1).forEach((s,j)=>{ const A=l.stops[j].station, B=s.station, e=edges.find(e=>e.ls?.some(x=>x.l===l)&&(e.a.g===A&&e.b.g===B||e.a.g===B&&e.b.g===A)), side=sideOf(e,e.ls.findIndex(x=>x.l===l)), p=[spot(e.a,e,side),spot(e.b,e,side)]; out.push(...(e.a.g===A?p:p.reverse())) }); return out }
@@ -590,13 +598,13 @@ function drawPlan(){
   const px=p=>[p[0]*k,p[1]*k], seg=(p,a,b)=>{ const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))); return Math.hypot(a[0]+t*dx-p[0],a[1]+t*dy-p[1]) }
   const ends=edges.map(e=>[px(e.a.xy),px(e.b.xy)])
   for(const n of nodes){ n.change=n.g.change; n.name=n.g.name; n.gap=n.change?22:15; n.label=null }
-  // two passes, stations taken in opposite order, and the tidier result wins
-  const passes=[nodes,[...nodes].reverse()].map(row=>{ for(const n of nodes) n.label=null; let sum=0
-  for(let t=0;t<7;t++){ sum=0; for(const n of row){
-    const o0=px(n.xy), wide=n.name.length*(n.change?9.4:7.9)
+  // two passes, stations taken north to south and south to north, and the tidier result wins
+  const by=f=>[...nodes].sort((a,b)=>f(a)-f(b)), passes=[by(n=>n.xy[1]),by(n=>-n.xy[1])].map(row=>{ for(const n of nodes) n.label=null; let sum=0, last
+  for(let t=0;t<7&&(!t||sum!==last);t++){ last=sum; sum=0; for(const n of row){
+    const o0=px(n.xy), wide=n.name.length*(n.change?10.6:8)*(k<.35?.84:1)
     n.label=[[0,1],[0,-1],[-45,1],[-45,-1],[45,1],[45,-1]].map(([deg,way],i)=>{
       const a=-deg*Math.PI/180, ux=Math.cos(a)*way, uy=Math.sin(a)*way, dots=[]; for(let d=n.gap;d<=n.gap+wide;d+=8) dots.push([o0[0]+ux*d,o0[1]+uy*d])
-      let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=4; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<15)) bad+=4 } }
+      let bad=i*.4; for(const q of dots){ for(const [a,b] of ends) if(seg(q,a,b)<12) bad+=4; for(const o of nodes) if(o!==n){ const c=px(o.xy); if(Math.hypot(c[0]-q[0],c[1]-q[1])<16) bad+=3; if(o.label?.dots.some(z=>Math.hypot(z[0]-q[0],z[1]-q[1])<(k<.35?11:15))) bad+=7 } }
       return {bad,deg,way,dots} }).reduce((a,b)=>b.bad<a.bad?b:a)
     sum+=n.label.bad } }
   return {sum,labels:new Map(nodes.map(n=>[n,n.label]))} }).reduce((a,b)=>b.sum<a.sum?b:a)
@@ -614,7 +622,7 @@ let planPath=()=>[]
 function look(on){
   planOn=on; $('metro').setAttribute('aria-pressed',on); $('street').setAttribute('aria-pressed',!on); $('plan').hidden=!on; document.body.classList.toggle('showing-plan',on)
   $('more').style.transition='none'; fold(on); $('more').offsetHeight; $('more').style.transition=''      // the diagram needs the height, so fold the list at once
-  if(on){ drawPlan(); plan2.invalidateSize({pan:false}); const box=L.latLngBounds(chart.nodes.map(n=>flat(n.xy))); const z=Math.max(innerWidth<=900?-1.25:-1.5,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(120,110)))); plan2.setView(plan2.unproject(plan2.project(box.getCenter(),z).subtract([0,28]),z),z,{animate:false}); drawPlan() } else { map.invalidateSize(); render() }
+  if(on){ drawPlan(); plan2.invalidateSize({pan:false}); const box=L.latLngBounds(chart.nodes.map(n=>flat(n.xy))); const z=Math.max(innerWidth<=900?-1.25:-1.75,Math.min(.75,plan2.getBoundsZoom(box,false,L.point(120,80)))); plan2.setView(plan2.unproject(plan2.project(box.getCenter(),z).subtract([innerWidth<=900?0:-95,28]),z),z,{animate:false}); drawPlan() } else { map.invalidateSize(); render() }
   key()
 }
 map.on('zoomend',()=>{ map.getContainer().classList.toggle('zoomed-out',map.getZoom()<12.5); if(net) drawDoors() })
